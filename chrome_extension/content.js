@@ -3,6 +3,10 @@
  * Scrapes property details, agent contacts, and remarks for Lauren's Trojan Horse Desk.
  */
 
+(() => {
+if (globalThis.__dealHunterRedfinLoaded) return;
+globalThis.__dealHunterRedfinLoaded = true;
+
 function inferFloridaCounty(city, address, zip) {
   const c = (city || "").toUpperCase().trim();
   const a = (address || "").toUpperCase();
@@ -449,6 +453,7 @@ function extractRedfinSearchResults() {
 // Listen for popup requests
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   if (request.action === "SCRAPE_REDFIN") {
+    try {
     const isSingle = window.location.href.includes("/home/");
     if (isSingle) {
       const data = extractRedfinData();
@@ -457,6 +462,10 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
       const results = extractRedfinSearchResults();
       sendResponse({ success: true, mode: "SEARCH_RESULTS", count: results.length, listings: results });
     }
+    } catch (error) {
+      sendResponse({ success: false, error: error.message || 'Could not read this Redfin page.' });
+    }
   }
-  return true;
+  return false;
 });
+})();

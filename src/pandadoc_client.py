@@ -80,8 +80,14 @@ def test_pandadoc_connection(mode_override: str = None, key_override: str = None
 
 def generate_loi_html(data: Dict[str, Any], for_pandadoc: bool = True) -> str:
     """Generates an institutional 1-Page Letter of Intent (LOI) to present to the listing agent."""
-    price_val = float(data.get("purchase_price", 0))
-    escrow_val = float(data.get("escrow_deposit", 2500))
+    price_val = float(data.get("purchase_price") or 0)
+    raw_escrow = data.get("escrow_deposit")
+    if raw_escrow is not None and float(raw_escrow) > 0:
+        escrow_val = float(raw_escrow)
+    elif price_val > 0:
+        escrow_val = round(price_val * 0.01, 2)
+    else:
+        escrow_val = 2500.0
     price_fmt = f"${price_val:,.2f}"
     escrow_fmt = f"${escrow_val:,.2f}"
     
@@ -130,7 +136,8 @@ def generate_loi_html(data: Dict[str, Any], for_pandadoc: bool = True) -> str:
     <li><span class="highlight">PURCHASE PRICE:</span> {price_fmt} All-Cash. No financing or appraisal contingencies.</li>
     <li><span class="highlight">INITIAL ESCROW DEPOSIT:</span> {escrow_fmt} deposited with Escrow Agent within two (2) business days of mutual execution.</li>
     <li><span class="highlight">INSPECTION PERIOD:</span> {data.get('inspection_days', 7)} calendar days from effective date. Buyer retains right to inspect condition.</li>
-    <li><span class="highlight">CLOSING DATE:</span> On or before {data.get('closing_days', 14)} calendar days following the expiration of the inspection period.</li>
+    <li><span class="highlight">CLOSING DATE:</span> {data.get('closing_timeline') or '21 days or sooner'}.</li>
+    <li><span class="highlight">ACCEPTANCE DEADLINE:</span> {data.get('acceptance_days', 2)} days from submission.</li>
     <li><span class="highlight">AS-IS PURCHASE:</span> Property to be conveyed in completely "AS-IS" condition. Zero repairs or cleanouts required by Seller.</li>
     <li><span class="highlight">TITLE &amp; CLOSING AGENT:</span> Buyer shall designate Closing Agent ({data.get('title_company', 'Title Insights')}) and pay for Owner's Policy and closing fees.</li>
     <li><span class="highlight">ASSIGNABILITY:</span> This agreement and underlying contract are assignable by Buyer and Buyer's designated entity.</li>
@@ -158,8 +165,14 @@ def generate_loi_html(data: Dict[str, Any], for_pandadoc: bool = True) -> str:
 
 def generate_farbar_html(data: Dict[str, Any], for_pandadoc: bool = True) -> str:
     """Generates Florida FAR/BAR 'AS IS' Purchase Contract."""
-    price_val = float(data.get("purchase_price", 0))
-    escrow_val = float(data.get("escrow_deposit", 2500))
+    price_val = float(data.get("purchase_price") or 0)
+    raw_escrow = data.get("escrow_deposit")
+    if raw_escrow is not None and float(raw_escrow) > 0:
+        escrow_val = float(raw_escrow)
+    elif price_val > 0:
+        escrow_val = round(price_val * 0.01, 2)
+    else:
+        escrow_val = 2500.0
     price_fmt = f"${price_val:,.2f}"
     escrow_fmt = f"${escrow_val:,.2f}"
     balance_val = max(0, price_val - escrow_val)
@@ -320,7 +333,12 @@ async def dispatch_pandadoc_contract(payload: Dict[str, Any], contract_type: str
         u, d = recipient_email.split("@", 1)
         recipient_email = f"{u}+agent@{d}"
 
-    doc_title = f"{'FAR/BAR AS-IS Contract' if contract_type == 'farbar' else 'Letter of Intent'} - {payload.get('property_address')}"
+    if contract_type == "vacant_land":
+        doc_title = f"Vacant Land Contract - {payload.get('property_address')}"
+    elif contract_type == "farbar":
+        doc_title = f"FAR/BAR AS-IS Contract - {payload.get('property_address')}"
+    else:
+        doc_title = f"Letter of Intent - {payload.get('property_address')}"
 
     farbar_template_id = str(settings.get("farbar_template_id") or "").strip()
     use_template = (contract_type == "farbar" and bool(farbar_template_id))
@@ -360,9 +378,15 @@ async def dispatch_pandadoc_contract(payload: Dict[str, Any], contract_type: str
             if contract_type == "loi":
                 html = generate_loi_html(payload, for_pandadoc=True)
                 pdf_bytes = await generate_contract_pdf_bytes(html)
+                upload_name = "LOI_Agreement.pdf"
+            elif contract_type == "vacant_land":
+                from src.vac14_filler import fill_official_vac14_pdf
+                pdf_bytes = fill_official_vac14_pdf(payload)
+                upload_name = "Vacant_Land_Contract.pdf"
             else:
                 from src.farbar_filler import fill_official_farbar_pdf
                 pdf_bytes = fill_official_farbar_pdf(payload)
+                upload_name = f"{contract_type.upper()}_Agreement.pdf"
 
             pandadoc_meta = {
                 "name": doc_title,
@@ -370,7 +394,7 @@ async def dispatch_pandadoc_contract(payload: Dict[str, Any], contract_type: str
                 "parse_form_fields": False
             }
             files = {
-                "file": (f"{contract_type.upper()}_Agreement.pdf", pdf_bytes, "application/pdf")
+                "file": (upload_name, pdf_bytes, "application/pdf")
             }
             res = requests.post(
                 "https://api.pandadoc.com/public/v1/documents",
@@ -393,10 +417,33 @@ async def dispatch_pandadoc_contract(payload: Dict[str, Any], contract_type: str
                 break
             time.sleep(1)
 
-        # Dispatch e-sign invite
+        # Dispatch e-sign invite (Locked Final Contract Execution — Lauren & Lana)
+        raw_addr = str(payload.get("property_address") or "the property").strip()
+        street_addr = raw_addr.split(",")[0].strip() or raw_addr
+        price_val = float(payload.get("purchase_price") or 0)
+        price_fmt = f"${price_val:,.0f}" if price_val > 0 else "our agreed price"
+        is_lana_lot = (contract_type == "vacant_land") or agent_id.startswith("lot_")
+        default_insp = 14 if is_lana_lot else 7
+        default_close = "30 days or sooner" if is_lana_lot else "21 days or sooner"
+        insp_days = int(payload.get("inspection_days") or default_insp)
+        close_timeline = str(payload.get("closing_timeline") or default_close).strip() or default_close
+        escrow_val = float(payload.get("escrow_deposit") or 0)
+        if is_lana_lot:
+            emd_val = escrow_val if escrow_val > 0 else 2500.0
+            emd_phrase = f"a ${emd_val:,.0f} EMD"
+        else:
+            emd_phrase = "1% EMD"
         send_payload = {
-            "message": f"Hello {first_n},\n\nPlease review and present this {contract_type.upper()} offer for {payload.get('property_address')} on behalf of Peak Investments LLC.\n\nAll cash, zero contingencies, 14-day close.",
-            "subject": f"{contract_type.upper()} Offer: {payload.get('property_address')} | Peak Investments LLC",
+            "message": (
+                f"Hello {first_n},\n\n"
+                f"Appreciate you working with us on {street_addr}. Here's the contract ready to sign at "
+                f"{price_fmt} cash, as is, with {emd_phrase}, {insp_days} day inspection, and closing in {close_timeline}. "
+                "I'm covering closing costs and you keep the full commission.\n\n"
+                "Whenever you and the seller are ready, you can review and sign right below.\n\n"
+                "Thanks,\n"
+                "Johnathan Roberts"
+            ),
+            "subject": f"Contract ready to sign for {street_addr}",
             "silent": False
         }
         requests.post(f"https://api.pandadoc.com/public/v1/documents/{doc_id}/send", headers=headers, json=send_payload, timeout=15)

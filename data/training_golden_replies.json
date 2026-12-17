@@ -1,5 +1,140 @@
 [
   {
+    "id": "custom_scenario_001",
+    "timestamp": "2026-10-07 15:45:46",
+    "agent_desk": "BROOKE",
+    "node": "AGENT_ASKS_BUY_BOX",
+    "agent_inbound": "Hi, I can help. What are you looking for?",
+    "suggested_template": "Looking for on or off market properties that need work, we flip houses. Got anything in {City} or nearby?",
+    "final_approved_text": "Looking for on or off market properties that need work, we flip houses. Got anything in Orlando or nearby?",
+    "tags": [
+      "Buy Box",
+      "What Are You Looking For",
+      "House Flippers"
+    ],
+    "notes": "Agent asks what we are looking for"
+  },
+  {
+    "id": "custom_scenario_002",
+    "timestamp": "2026-10-07 15:45:46",
+    "agent_desk": "BROOKE",
+    "node": "AREA_TARGETING",
+    "agent_inbound": "What areas are you focusing on?",
+    "suggested_template": "All of Orlando and Central Florida. Any areas where you have fixers coming up.",
+    "final_approved_text": "All of Orlando and Central Florida. Any areas where you have fixers coming up.",
+    "tags": [
+      "Target Areas",
+      "Locations",
+      "Central Florida"
+    ],
+    "notes": "Agent asks what locations or cities we buy in"
+  },
+  {
+    "id": "custom_scenario_003",
+    "timestamp": "2026-10-07 15:45:46",
+    "agent_desk": "BROOKE",
+    "node": "PRICE_POINT_INQUIRY",
+    "agent_inbound": "What price point or budget are you working with?",
+    "suggested_template": "We buy in all price ranges as long as the numbers make sense for the rehab. What do you have coming up?",
+    "final_approved_text": "We buy in all price ranges as long as the numbers make sense for the rehab. What do you have coming up?",
+    "tags": [
+      "Budget",
+      "Price Range",
+      "Rehab Numbers"
+    ],
+    "notes": "Agent asks budget or price range"
+  },
+  {
+    "id": "custom_scenario_004",
+    "timestamp": "2026-10-07 15:45:46",
+    "agent_desk": "BROOKE",
+    "node": "UPCOMING_POCKET_PITCH",
+    "agent_inbound": "I actually have an off market 3/2 coming up next week in Apopka before it goes live.",
+    "suggested_template": "Got it, what kind of shape is it in? Needs a full gut or just roof, ac etc.. Also how much are they hoping to get for it?",
+    "final_approved_text": "Got it, what kind of shape is it in? Needs a full gut or just roof, ac etc.. Also how much are they hoping to get for it?",
+    "tags": [
+      "Pocket Deal",
+      "Condition and Price",
+      "Off Market"
+    ],
+    "notes": "Agent pitches an upcoming off market listing"
+  },
+  {
+    "id": "custom_scenario_005",
+    "timestamp": "2026-10-07 15:45:46",
+    "agent_desk": "BROOKE",
+    "node": "FELL_OUT_OF_CONTRACT",
+    "agent_inbound": "Buyer financing just fell through on my listing on Oak Ave. Back on market.",
+    "suggested_template": "Got it, what happened with the buyer and are the sellers flexible on price for an as is cash close?",
+    "final_approved_text": "Got it, what happened with the buyer and are the sellers flexible on price for an as is cash close?",
+    "tags": [
+      "Fell Through",
+      "Back on Market",
+      "Cash Close"
+    ],
+    "notes": "Agent mentions listing fell out of contract"
+  },
+  {
+    "id": "custom_scenario_006",
+    "timestamp": "2026-10-07 15:45:46",
+    "agent_desk": "BROOKE",
+    "node": "PROPERTY_TYPE_INQUIRY",
+    "agent_inbound": "Do you only buy single family or do you look at townhomes and mobile homes too?",
+    "suggested_template": "Mainly single family houses, but we will look at townhomes too if the numbers make sense. Got a specific property?",
+    "final_approved_text": "Mainly single family houses, but we will look at townhomes too if the numbers make sense. Got a specific property?",
+    "tags": [
+      "Property Type",
+      "Single Family",
+      "Townhomes"
+    ],
+    "notes": "Agent asks about property types"
+  },
+  {
+    "id": "custom_scenario_007",
+    "timestamp": "2026-10-07 15:45:46",
+    "agent_desk": "BROOKE",
+    "node": "CLOSING_TIMELINE_INQUIRY",
+    "agent_inbound": "Sellers need to close fast. How quick can you close cash?",
+    "suggested_template": "We can close in 10 to 14 days or on whatever timeline the seller needs. What is the address?",
+    "final_approved_text": "We can close in 10 to 14 days or on whatever timeline the seller needs. What is the address?",
+    "tags": [
+      "Closing Speed",
+      "Timeline",
+      "Quick Cash Close"
+    ],
+    "notes": "Agent asks how fast we can close cash"
+  },
+  {
+    "id": "custom_scenario_008",
+    "timestamp": "2026-10-07 15:45:46",
+    "agent_desk": "BROOKE",
+    "node": "EMAIL_CRITERIA_REQUEST",
+    "agent_inbound": "Can you shoot me an email with your buyer criteria and proof of funds?",
+    "suggested_template": "We keep it simple, single family houses that need work where we can pay cash and close clean. Do you have anything right now I can look at?",
+    "final_approved_text": "We keep it simple, single family houses that need work where we can pay cash and close clean. Do you have anything right now I can look at?",
+    "tags": [
+      "Criteria",
+      "Keep It Simple",
+      "Direct Inquiry"
+    ],
+    "notes": "Agent asks to email criteria"
+  },
+  {
+    "id": "custom_scenario_009",
+    "timestamp": "2026-10-07 15:45:46",
+    "agent_desk": "BROOKE",
+    "node": "TENANT_OCCUPIED_DRIVEBY",
+    "agent_inbound": "It is tenant occupied on a month to month lease. Drive by only, do not disturb the tenants.",
+    "suggested_template": "Understood, drive by is fine for an initial look. What are the rents and how much are they hoping to get for it?",
+    "final_approved_text": "Understood, drive by is fine for an initial look. What are the rents and how much are they hoping to get for it?",
+    "tags": [
+      "Tenant Occupied",
+      "Drive By",
+      "Rents"
+    ],
+    "notes": "Tenant occupied drive by only"
+  },
+  {
     "node": "LAUREN_ASK_REPAIR_SCOPE",
     "agent_inbound": "The inspection summary attached to the MLS listing covers everything they know.",
     "final_approved_text": "Makes sense. Once it is all brought back to top dollar condition, what do you realistically think it lists and sells for on the back end?",
@@ -14,10 +149,145 @@
     "timestamp": "2026-10-03 15:31:57"
   },
   {
+    "id": "custom_scenario_011",
+    "timestamp": "2026-10-07 15:49:40",
+    "agent_desk": "BROOKE",
+    "node": "REPRESENTATION_INQUIRY",
+    "agent_inbound": "Are you currently working with an agent or represented by a Realtor?",
+    "suggested_template": "No, we are unrepresented. If you bring us a deal you write the offer and keep the full commission.",
+    "final_approved_text": "No, we are unrepresented. If you bring us a deal you write the offer and keep the full commission.",
+    "tags": [
+      "Unrepresented",
+      "Commission Protected",
+      "Direct Buyer"
+    ],
+    "notes": "Agent asks if represented: confirms unrepresented and agent keeps commission"
+  },
+  {
+    "id": "custom_scenario_012",
+    "timestamp": "2026-10-07 15:49:40",
+    "agent_desk": "BROOKE",
+    "node": "BUYING_ENTITY_INQUIRY",
+    "agent_inbound": "What company or entity name do you purchase under?",
+    "suggested_template": "We purchase through our investment entity 407Flips LLC.",
+    "final_approved_text": "We purchase through our investment entity 407Flips LLC.",
+    "tags": [
+      "Entity Name",
+      "407Flips LLC",
+      "Company"
+    ],
+    "notes": "Agent asks for buying entity name"
+  },
+  {
+    "id": "custom_scenario_013",
+    "timestamp": "2026-10-07 15:49:40",
+    "agent_desk": "BROOKE",
+    "node": "ESCROW_DEPOSIT_INQUIRY",
+    "agent_inbound": "How much escrow deposit do you put down with your cash offer?",
+    "suggested_template": "Standard 1 to 2 percent escrow deposit with a local title company upon accepted contract.",
+    "final_approved_text": "Standard 1 to 2 percent escrow deposit with a local title company upon accepted contract.",
+    "tags": [
+      "EMD",
+      "Escrow Deposit",
+      "Title Company"
+    ],
+    "notes": "Agent asks for earnest money deposit amount"
+  },
+  {
+    "id": "custom_scenario_014",
+    "timestamp": "2026-10-07 15:49:40",
+    "agent_desk": "BROOKE",
+    "node": "POST_OCCUPANCY_LEASEBACK",
+    "agent_inbound": "The sellers will only sell if they can stay in the house for 30 days after closing to find their next home.",
+    "suggested_template": "Post occupancy leaseback is fine with us, we can give them time to move after closing. What price are they hoping to get?",
+    "final_approved_text": "Post occupancy leaseback is fine with us, we can give them time to move after closing. What price are they hoping to get?",
+    "tags": [
+      "Leaseback",
+      "Post Occupancy",
+      "Seller Timeline"
+    ],
+    "notes": "Seller requires post occupancy leaseback"
+  },
+  {
+    "id": "custom_scenario_015",
+    "timestamp": "2026-10-07 15:49:40",
+    "agent_desk": "BROOKE",
+    "node": "UNINSURABLE_ROOF",
+    "agent_inbound": "Insurance companies will not write a policy because the roof is 22 years old.",
+    "suggested_template": "We buy cash with no lender or insurance requirements. What are the sellers hoping to get for it?",
+    "final_approved_text": "We buy cash with no lender or insurance requirements. What are the sellers hoping to get for it?",
+    "tags": [
+      "Old Roof",
+      "No Insurance",
+      "Cash Close"
+    ],
+    "notes": "Property uninsurable due to old roof"
+  },
+  {
+    "id": "custom_scenario_016",
+    "timestamp": "2026-10-07 15:49:40",
+    "agent_desk": "BROOKE",
+    "node": "PROBATE_ESTATE_SALE",
+    "agent_inbound": "This is an inherited property in probate, waiting on letters of administration.",
+    "suggested_template": "We buy probate and estate properties all the time, John can work directly with the probate attorney. What is the address?",
+    "final_approved_text": "We buy probate and estate properties all the time, John can work directly with the probate attorney. What is the address?",
+    "tags": [
+      "Probate",
+      "Estate Sale",
+      "Inherited"
+    ],
+    "notes": "Inherited probate property"
+  },
+  {
+    "id": "custom_scenario_017",
+    "timestamp": "2026-10-07 15:49:40",
+    "agent_desk": "BROOKE",
+    "node": "MULTIPLE_OFFERS_HIGHEST_BEST",
+    "agent_inbound": "We already have multiple cash offers coming in this week, highest and best by Friday.",
+    "suggested_template": "Understood, what is the highest offer you have on the table right now?",
+    "final_approved_text": "Understood, what is the highest offer you have on the table right now?",
+    "tags": [
+      "Multiple Offers",
+      "Highest and Best",
+      "Price Discovery"
+    ],
+    "notes": "Agent claims multiple offers and asks for highest and best"
+  },
+  {
+    "id": "custom_scenario_018",
+    "timestamp": "2026-10-07 15:49:40",
+    "agent_desk": "BROOKE",
+    "node": "INSPECTION_PERIOD_INQUIRY",
+    "agent_inbound": "How many days for inspection do you require?",
+    "suggested_template": "Zero to 5 days inspection period, just a quick walkthrough for our contractor to confirm numbers.",
+    "final_approved_text": "Zero to 5 days inspection period, just a quick walkthrough for our contractor to confirm numbers.",
+    "tags": [
+      "Inspection Period",
+      "Due Diligence",
+      "Contractor Walk"
+    ],
+    "notes": "Agent asks how many inspection days"
+  },
+  {
+    "id": "custom_scenario_019",
+    "timestamp": "2026-10-07 15:49:40",
+    "agent_desk": "BROOKE",
+    "node": "CALL_REQUEST_HANDOFF",
+    "agent_inbound": "Give me a call to discuss.",
+    "suggested_template": "Ill have my partner John give you a quick call shortly, what is the best number to reach you on?",
+    "final_approved_text": "Ill have my partner John give you a quick call shortly, what is the best number to reach you on?",
+    "tags": [
+      "Call Request",
+      "Handoff to John",
+      "Phone Number"
+    ],
+    "notes": "Agent asks for phone call"
+  },
+  {
     "node": "IDENTITY_ANSWERED",
     "agent_inbound": "Are you an agent?",
-    "final_approved_text": "No, we are direct cash buyers. We are unrepresented, so you can write up the offer for us if the numbers work. Are the sellers flexible on price for a quick close?",
-    "suggested_text": "No, we are direct cash buyers. We are unrepresented, so you can write up the offer for us if the numbers work. Are the sellers flexible on price for a quick close?",
+    "final_approved_text": "No, we're direct cash buyers and unrepresented, so you can write up the offer for us if the numbers work. Are the sellers flexible on price for a quick close?",
+    "suggested_text": "No, we're direct cash buyers and unrepresented, so you can write up the offer for us if the numbers work. Are the sellers flexible on price for a quick close?",
     "tags": [
       "Identity & Tone",
       "IDENTITY_ANSWERED"
@@ -25,6 +295,161 @@
     "agent_desk": "LAUREN",
     "id": "golden_1791055829_987",
     "timestamp": "2026-10-03 15:30:29"
+  },
+  {
+    "id": "custom_scenario_021",
+    "timestamp": "2026-10-07 18:24:07",
+    "agent_desk": "BROOKE",
+    "node": "OFF_MARKET_CONDITION",
+    "agent_inbound": "It needs a full gut down to the studs. Roof is caved in, AC is gone, bathrooms gutted.",
+    "suggested_template": "Got it, full gut is fine for us. How much are they hoping to get for it?",
+    "final_approved_text": "Got it, full gut is fine for us. How much are they hoping to get for it?",
+    "tags": [
+      "Full Gut",
+      "Major Rehab",
+      "Asking Price"
+    ],
+    "notes": "Agent says full gut needed: confirms comfort with heavy rehab and asks price expectations"
+  },
+  {
+    "id": "custom_scenario_022",
+    "timestamp": "2026-10-07 18:24:07",
+    "agent_desk": "BROOKE",
+    "node": "OFF_MARKET_CONDITION",
+    "agent_inbound": "Roof and AC are about 5 years old. Mostly needs kitchen, bathrooms, new flooring and paint.",
+    "suggested_template": "Understood, cosmetic updates work. How much are they hoping to get for it?",
+    "final_approved_text": "Understood, cosmetic updates work. How much are they hoping to get for it?",
+    "tags": [
+      "Cosmetics",
+      "Flooring Paint",
+      "Asking Price"
+    ],
+    "notes": "Agent details cosmetic rehab: acknowledges and asks price expectations"
+  },
+  {
+    "id": "custom_scenario_023",
+    "timestamp": "2026-10-07 18:24:07",
+    "agent_desk": "BROOKE",
+    "node": "OFF_MARKET_CONDITION",
+    "agent_inbound": "Everything we know is listed in the MLS remarks and four point inspection attached in the MLS.",
+    "suggested_template": "Got it, taking a look at those remarks now. How much are they hoping to get for it?",
+    "final_approved_text": "Got it, taking a look at those remarks now. How much are they hoping to get for it?",
+    "tags": [
+      "Deflection",
+      "MLS Remarks",
+      "Asking Price"
+    ],
+    "notes": "Agent deflects condition to MLS remarks: acknowledges remarks and pivots to asking price"
+  },
+  {
+    "id": "custom_scenario_024",
+    "timestamp": "2026-10-07 18:24:07",
+    "agent_desk": "BROOKE",
+    "node": "OFF_MARKET_CONDITION",
+    "agent_inbound": "A flipper is probably looking at around 50k to 60k in rehab to get it retail ready.",
+    "suggested_template": "Got it, 50k to 60k in rehab makes sense. How much are the sellers hoping to get for it?",
+    "final_approved_text": "Got it, 50k to 60k in rehab makes sense. How much are the sellers hoping to get for it?",
+    "tags": [
+      "Agent Rehab Estimate",
+      "Dollar Amount",
+      "Asking Price"
+    ],
+    "notes": "Agent gives dollar rehab estimate: accepts their number and asks asking price"
+  },
+  {
+    "id": "custom_scenario_025",
+    "timestamp": "2026-10-07 18:24:07",
+    "agent_desk": "BROOKE",
+    "node": "OFF_MARKET_CONDITION",
+    "agent_inbound": "Took some water intrusion during the last storm, drywall is pulled up 2 feet, needs remediation.",
+    "suggested_template": "We handle water damage and remediation all the time. What are they hoping to get for it?",
+    "final_approved_text": "We handle water damage and remediation all the time. What are they hoping to get for it?",
+    "tags": [
+      "Water Damage",
+      "Remediation",
+      "Asking Price"
+    ],
+    "notes": "Water damage and mold/drywall remediation"
+  },
+  {
+    "id": "custom_scenario_026",
+    "timestamp": "2026-10-07 18:24:07",
+    "agent_desk": "BROOKE",
+    "node": "OFF_MARKET_CONDITION",
+    "agent_inbound": "House still has original cast iron pipes that are backed up, and the septic drain field needs replacement.",
+    "suggested_template": "Original cast iron and septic work are no problem for our crew. How much are they hoping to get for it?",
+    "final_approved_text": "Original cast iron and septic work are no problem for our crew. How much are they hoping to get for it?",
+    "tags": [
+      "Cast Iron",
+      "Plumbing",
+      "Septic",
+      "Drain Field"
+    ],
+    "notes": "Cast iron pipes and failing septic"
+  },
+  {
+    "id": "custom_scenario_027",
+    "timestamp": "2026-10-07 18:24:07",
+    "agent_desk": "BROOKE",
+    "node": "OFF_MARKET_CONDITION",
+    "agent_inbound": "It has an old Federal Pacific panel with cloth wiring and needs a full electrical rewire.",
+    "suggested_template": "Understood, we rewire older houses on most of our flips. How much are they hoping to get for it?",
+    "final_approved_text": "Understood, we rewire older houses on most of our flips. How much are they hoping to get for it?",
+    "tags": [
+      "Federal Pacific",
+      "Electrical",
+      "Rewire",
+      "Cloth Wiring"
+    ],
+    "notes": "Electrical panel and cloth wiring rewire"
+  },
+  {
+    "id": "custom_scenario_028",
+    "timestamp": "2026-10-07 18:24:07",
+    "agent_desk": "BROOKE",
+    "node": "OFF_MARKET_CONDITION",
+    "agent_inbound": "Has some step cracking on the exterior block from settlement, will need engineering evaluation.",
+    "suggested_template": "Settling cracks are fine, John will have our foundation crew look at it. What are they hoping to get for it?",
+    "final_approved_text": "Settling cracks are fine, John will have our foundation crew look at it. What are they hoping to get for it?",
+    "tags": [
+      "Settling",
+      "Foundation",
+      "Cracks",
+      "Engineering"
+    ],
+    "notes": "Settlement cracks and foundation concerns"
+  },
+  {
+    "id": "custom_scenario_029",
+    "timestamp": "2026-10-07 18:24:07",
+    "agent_desk": "BROOKE",
+    "node": "OFF_MARKET_CONDITION",
+    "agent_inbound": "Sellers are leaving everything behind. Heavy trash out and hoarder situation throughout.",
+    "suggested_template": "Leaving everything behind is totally fine, we take care of all cleanouts. How much are they hoping to get for it?",
+    "final_approved_text": "Leaving everything behind is totally fine, we take care of all cleanouts. How much are they hoping to get for it?",
+    "tags": [
+      "Hoarder",
+      "Trash Out",
+      "Cleanout",
+      "Debris"
+    ],
+    "notes": "Hoarder and heavy debris cleanout"
+  },
+  {
+    "id": "custom_scenario_030",
+    "timestamp": "2026-10-07 18:24:07",
+    "agent_desk": "BROOKE",
+    "node": "OFF_MARKET_CONDITION",
+    "agent_inbound": "Active drywood termites and wood rot around the eaves and fascia, tenting needed.",
+    "suggested_template": "Termite treatment and wood rot are standard for us. How much are they hoping to get for it?",
+    "final_approved_text": "Termite treatment and wood rot are standard for us. How much are they hoping to get for it?",
+    "tags": [
+      "Termites",
+      "Wood Rot",
+      "Tenting",
+      "Fascia"
+    ],
+    "notes": "Termites and wood rot"
   },
   {
     "node": "ENTRY_HOOK_AWAITING_REPLY",
@@ -134,75 +559,75 @@
     "id": "golden_cold_001",
     "timestamp": "2026-10-02 06:40:00",
     "node": "OPENING_HOOK",
-    "agent_inbound": "[Cold First Touch - Outreach Triggered]",
-    "suggested_template": "Hey {Agent_FirstName}, Brooke here. We buy 2 to 3 fixer projects a month in {City}. Got anything beat up that will not qualify for traditional retail buyers?",
-    "final_approved_text": "Hey Sarah, Brooke here. We buy 2 to 3 fixer projects a month in Melbourne. Got anything beat up that will not qualify for traditional retail buyers?",
+    "agent_inbound": "[Cold First Touch - Buyer Inquiry]",
+    "suggested_template": "Hey {Agent_FirstName}, im looking for a house, can you help me find one? Looking for a fixer upper in {City} that needs work, got anything?",
+    "final_approved_text": "Hey Sarah, im looking for a house, can you help me find one? Looking for a fixer upper in Melbourne that needs work, got anything?",
     "was_edited": true,
     "tags": [
       "Cold Opener",
       "OPENING_HOOK"
     ],
-    "notes": "Direct, single-segment cold outreach with zero fluff",
+    "notes": "Direct buyer inquiry asking for help finding a fixer upper",
     "agent_desk": "BROOKE"
   },
   {
     "id": "golden_cold_002",
     "timestamp": "2026-10-02 06:41:00",
     "node": "ENTRY_HOOK",
-    "agent_inbound": "[Cold First Touch - Pattern Interrupt]",
-    "suggested_template": "Hey {Agent_FirstName}, quick question. What is the roughest property you have seen lately that never made it to MLS? Looking for our next flip in {City}.",
-    "final_approved_text": "Hey David, quick question. What is the roughest property you have seen lately that never made it to MLS? Looking for our next flip in Melbourne.",
+    "agent_inbound": "[Cold First Touch - Area Fixer Search]",
+    "suggested_template": "Hey {Agent_FirstName}, looking for a house in {City}, can you help me find one? Looking for a fixer upper or something that needs work, got anything coming up?",
+    "final_approved_text": "Hey David, looking for a house in Melbourne, can you help me find one? Looking for a fixer upper or something that needs work, got anything coming up?",
     "was_edited": true,
     "tags": [
       "Pattern Interrupt",
       "ENTRY_HOOK"
     ],
-    "notes": "Pattern interrupt cold hook without marketing jargon",
+    "notes": "Casual buyer inquiry for upcoming fixers",
     "agent_desk": "BROOKE"
   },
   {
     "id": "golden_001",
     "timestamp": "2026-09-28 10:00:00",
     "node": "ENTRY_HOOK_AWAITING_REPLY",
-    "agent_inbound": "Hey Johnathan, I have a property at 123 Main St in Melbourne.",
-    "suggested_template": "Amazing, what can you share with me about this one?",
-    "final_approved_text": "Taking a look at 123 Main St now. What can you share with me about the property and what the seller is looking to do?",
+    "agent_inbound": "Hey, I have a property at 123 Main St in Melbourne.",
+    "suggested_template": "Got it, what kind of shape is it in? Needs a full gut or just roof, ac etc.. Also how much are they hoping to get for it?",
+    "final_approved_text": "Got it, what kind of shape is it in? Needs a full gut or just roof, ac etc.. Also how much are they hoping to get for it?",
     "was_edited": true,
     "tags": [
       "Initial Contact",
       "ENTRY_HOOK_AWAITING_REPLY"
     ],
-    "notes": "Natural address acknowledgment without syrupy gratitude",
+    "notes": "Address received: asks both condition and asking price expectations in one natural text",
     "agent_desk": "BROOKE"
   },
   {
     "id": "golden_002",
     "timestamp": "2026-09-28 10:05:00",
     "node": "OFF_MARKET_CONDITION",
-    "agent_inbound": "Hey Johnathan, I have an off-market 3/2 fixer at 789 Ocean Breeze Ave in Melbourne, seller asking $180k cash.",
-    "suggested_template": "What can you tell me about the condition? What kind of shape are the roof, AC, and interior in?",
-    "final_approved_text": "Got your note on 789 Ocean Breeze. What kind of shape are the roof, AC, and interior in?",
+    "agent_inbound": "I have a 3/2 fixer at 789 Ocean Breeze Ave in Melbourne, seller asking  cash.",
+    "suggested_template": "Got it, what kind of shape is it in? Needs a full gut or just roof, ac etc..",
+    "final_approved_text": "Got it, what kind of shape is it in? Needs a full gut or just roof, ac etc..",
     "was_edited": true,
     "tags": [
       "Condition Vetting",
       "OFF_MARKET_CONDITION"
     ],
-    "notes": "Acknowledge address and ask specific condition details (roof, AC, interior)",
+    "notes": "Price was provided with address: asks condition",
     "agent_desk": "BROOKE"
   },
   {
     "id": "golden_003",
     "timestamp": "2026-09-28 10:10:00",
     "node": "OFF_MARKET_PHOTOS",
-    "agent_inbound": "Roof is about 12 years old, AC works fine. Needs complete kitchen and bath remodel, flooring, and paint throughout.",
-    "suggested_template": "Perfect, do you have any photos, a walkthrough link, or lockbox code by chance?",
-    "final_approved_text": "Got it, that helps a ton. Do you have any photos, a walkthrough link, or lockbox code by chance?",
+    "agent_inbound": "Roof is about 12 years old, AC works fine. Needs complete kitchen and bath remodel.",
+    "suggested_template": "Do you have any photos, walkthrough link or lockbox code?",
+    "final_approved_text": "Do you have any photos, walkthrough link or lockbox code?",
     "was_edited": true,
     "tags": [
       "Property Access",
       "OFF_MARKET_PHOTOS"
     ],
-    "notes": "Casual photo request with link or lockbox option",
+    "notes": "Condition received: asks for photos or lockbox",
     "agent_desk": "BROOKE"
   },
   {
@@ -210,74 +635,74 @@
     "timestamp": "2026-09-28 10:12:00",
     "node": "OFF_MARKET_PRICE",
     "agent_inbound": "Here is the drive link with 25 photos: drive.google.com/test123",
-    "suggested_template": "Thank you for that. What are the sellers looking to get for it?",
-    "final_approved_text": "Awesome, going through these photos now. What number do the sellers have in mind for a quick, as is cash close?",
+    "suggested_template": "Got it. How much are they hoping to get for it?",
+    "final_approved_text": "Got it. How much are they hoping to get for it?",
     "was_edited": true,
     "tags": [
       "Pricing & Valuation",
       "OFF_MARKET_PRICE"
     ],
-    "notes": "Inquiring asking price casually for quick cash close",
+    "notes": "Photos received: asks asking price expectations",
     "agent_desk": "BROOKE"
   },
   {
     "id": "golden_005",
     "timestamp": "2026-09-28 10:15:00",
     "node": "OFF_MARKET_GOLD_TIMELINE",
-    "agent_inbound": "Photos are attached, asking $180k cash.",
-    "suggested_template": "Great, thank you for sharing this with me. How soon are the sellers looking to make a decision?",
-    "final_approved_text": "Awesome, going through these photos now. How soon are the sellers looking to make a decision and close?",
+    "agent_inbound": "Photos are attached, asking  cash.",
+    "suggested_template": "How soon are the sellers looking to make a decision?",
+    "final_approved_text": "How soon are the sellers looking to make a decision?",
     "was_edited": true,
     "tags": [
       "Seller Motivation",
       "OFF_MARKET_GOLD_TIMELINE"
     ],
-    "notes": "Validates photos received and asks seller decision timeline",
+    "notes": "Photos and price received: asks seller timeline",
     "agent_desk": "BROOKE"
   },
   {
     "id": "golden_006",
     "timestamp": "2026-09-28 10:18:00",
     "node": "OFF_MARKET_UPDATED_CREATIVE",
-    "agent_inbound": "It is in pristine move-in condition, sellers want $410,000 cash firm.",
-    "suggested_template": "Amazing. Well the house sounds incredible. For this one, the only way I can pay their retail price would have to be on creative terms. Are they open to that discussion?",
-    "final_approved_text": "House looks sharp! Since it\u2019s fully turnkey, we couldn't get there as a straight cash deal, but we could pay their number on creative terms. Would the sellers be open to exploring terms or seller financing?",
+    "agent_inbound": "It is in pristine move-in condition, sellers want ,000 cash firm.",
+    "suggested_template": "Makes sense. For cleaner houses we can pay near retail on creative terms, would they be open to that?",
+    "final_approved_text": "Makes sense. For cleaner houses we can pay near retail on creative terms, would they be open to that?",
     "was_edited": true,
     "tags": [
       "Creative Financing",
       "OFF_MARKET_UPDATED_CREATIVE"
     ],
-    "notes": "Compliment home and pivot to creative terms when seller wants retail",
+    "notes": "Turnkey house at retail: pivots to creative terms",
     "agent_desk": "BROOKE"
   },
   {
     "id": "golden_007",
     "timestamp": "2026-09-28 10:20:00",
     "node": "MATT_APPOINTMENT_REQUEST",
-    "agent_inbound": "Seller wants to close within the next 2-3 weeks, needs cash fast.",
-    "suggested_template": "Great. I will go ahead and set you up with my partner John who does all of our deal evaluations and see if we can get you a competitive offer. Would later today or tomorrow morning work better for a quick 5-minute call?",
-    "final_approved_text": "Great, sounds like a good fit for us. I'll have my partner John review our numbers and give you a quick call so we can put together a clean cash offer. Would later today or tomorrow morning work better?",
+    "agent_inbound": "Roof is shot, kitchen gutted, seller wants  cash to close this month.",
+    "suggested_template": "Ill send this over to my partner john to pencil it out and put an offer together if the numbers make sense. Thank you",
+    "final_approved_text": "Ill send this over to my partner john to pencil it out and put an offer together if the numbers make sense. Thank you",
     "was_edited": true,
     "tags": [
-      "Appointment Booking",
+      "Handoff",
       "MATT_APPOINTMENT_REQUEST"
     ],
-    "notes": "Handoff to partner John with day/time option",
+    "notes": "Condition and price provided: clean handoff to John",
     "agent_desk": "BROOKE"
   },
   {
     "id": "golden_008",
     "timestamp": "2026-09-28 10:25:00",
     "node": "APPOINTMENT_CONFIRMED",
-    "agent_inbound": "Tomorrow at 2pm works great for us.",
-    "suggested_template": "Sounds great! I have scheduled John to call you tomorrow at 2pm. We look forward to connecting and seeing if we can make a deal work together.",
-    "final_approved_text": "Sounds great! John will call you tomorrow around 2:00 PM. Looking forward to putting a deal together with you!",
+    "agent_inbound": "Sounds good, let me know what John says.",
+    "suggested_template": "Sounds good, thanks. John will reach out to you.",
+    "final_approved_text": "Sounds good, thanks. John will reach out to you.",
     "was_edited": true,
     "tags": [
-      "Appointment Booking",
+      "Confirmation",
       "APPOINTMENT_CONFIRMED"
     ],
-    "notes": "Friendly, direct appointment confirmation",
+    "notes": "Clean confirmation",
     "agent_desk": "BROOKE"
   },
   {
@@ -285,14 +710,14 @@
     "timestamp": "2026-09-28 10:30:00",
     "node": "TIER_2_NURTURE_ASK",
     "agent_inbound": "No, they will not do creative financing. Cash only.",
-    "suggested_template": "Perfect, I completely understand. We buy all types of properties in all kinds of situations. Do you know of anyone that may have a fixer upper coming soon?",
-    "final_approved_text": "Totally understand, no problem at all! Keep us in mind, do you have any other pocket listings or off market fixers coming down the pipeline before they hit MLS? Happy to have you represent us on the buy side.",
+    "suggested_template": "No worries, mind if I check back down the road or keep me in mind if anything pops up. Thanks.",
+    "final_approved_text": "No worries, mind if I check back down the road or keep me in mind if anything pops up. Thanks.",
     "was_edited": true,
     "tags": [
       "Nurture Lead",
       "TIER_2_NURTURE_ASK"
     ],
-    "notes": "Polite pivot to capture upcoming pocket listings and preserve agent commission",
+    "notes": "Soft no / decline: polite nurture pivot",
     "agent_desk": "BROOKE"
   },
   {
@@ -300,14 +725,14 @@
     "timestamp": "2026-10-01 06:50:00",
     "node": "IDENTITY_EXPLAINED",
     "agent_inbound": "Who is this? What company are you with?",
-    "suggested_template": "Hey Candace, this is Brooke with 407 Flips! Following up on 123 Main St for John. Are you still working with the sellers on this one?",
-    "final_approved_text": "Hey Candace, this is Brooke with 407 Flips! Following up on 123 Main St for John. Are you still working with the sellers on this one?",
+    "suggested_template": "Hey Candace, its Brooke with 407Flips. We flip houses and looking for on or off market properties that need work.",
+    "final_approved_text": "Hey Candace, its Brooke with 407Flips. We flip houses and looking for on or off market properties that need work.",
     "was_edited": true,
     "tags": [
       "Identity & Tone",
       "IDENTITY_EXPLAINED"
     ],
-    "notes": "Friendly, casual introduction for Brooke at 407 Flips connecting to John and listing address",
+    "notes": "Identity explanation",
     "agent_desk": "BROOKE"
   },
   {
@@ -420,8 +845,8 @@
     "node": "LANA_OPENING_HOOK",
     "agent_desk": "LANA",
     "agent_inbound": "[New Infill Lot Scraped: 1420 W Jackson St, Orlando, FL. 0.18 acre, list price $115,000, 72 DOM.]",
-    "suggested_text": "Hi David, my name is Lana. I'm interested in your listing on W Jackson St. I reviewed the numbers \u2014 I'll be at $69,000 cash with a 21-day close. If this is something your client is interested in, let me know and I can get a contract sent over.",
-    "final_approved_text": "Hi David, my name is Lana. I'm interested in your listing on W Jackson St. I reviewed the numbers \u2014 I'll be at $69,000 cash with a 21-day close. If this is something your client is interested in, let me know and I can get a contract sent over.",
+    "suggested_text": "Hi David, this is Lana. I'm interested in your listing on W Jackson St and I've run the numbers. I can be at $69,000 cash with a 21 day close, and if your client's interested I'll get a contract over.",
+    "final_approved_text": "Hi David, this is Lana. I'm interested in your listing on W Jackson St and I've run the numbers. I can be at $69,000 cash with a 21 day close, and if your client's interested I'll get a contract over.",
     "tags": [
       "Land Step 1",
       "LANA"
@@ -433,8 +858,8 @@
     "node": "LANA_FOLLOWUP_FRIDAY",
     "agent_desk": "LANA",
     "agent_inbound": "[Prior touch made Monday at $69,000 with no reply by Friday morning]",
-    "suggested_text": "Hi David, is W Jackson St still available? Would your client reconsider my offer of $69,000?",
-    "final_approved_text": "Hi David, is W Jackson St still available? Would your client reconsider my offer of $69,000?",
+    "suggested_text": "Hi David, is W Jackson St still available? Would your client take another look at $69,000?",
+    "final_approved_text": "Hi David, is W Jackson St still available? Would your client take another look at $69,000?",
     "tags": [
       "Land Follow-Up",
       "LANA"
@@ -446,8 +871,8 @@
     "node": "LANA_COUNTER_OFFER",
     "agent_desk": "LANA",
     "agent_inbound": "Seller won't do $69k. Can your buyer come up to $75k?",
-    "suggested_text": "I reviewed this with my client. We have a little room to bridge the gap and can come up to $72,000 cash with the same 21-day close. Would that get this across the finish line for your seller?",
-    "final_approved_text": "I reviewed this with my client. We have a little room to bridge the gap and can come up to $72,000 cash with the same 21-day close. Would that get this across the finish line for your seller?",
+    "suggested_text": "I talked it over with my client and we have a little room to bridge the gap. We can come up to $72,000 cash with the same 21 day close. Would that get it across the finish line for your seller?",
+    "final_approved_text": "I talked it over with my client and we have a little room to bridge the gap. We can come up to $72,000 cash with the same 21 day close. Would that get it across the finish line for your seller?",
     "tags": [
       "Land Negotiation",
       "LANA"
@@ -459,8 +884,8 @@
     "node": "LANA_OBJECTION_PRICE_FIRM",
     "agent_desk": "LANA",
     "agent_inbound": "The sellers are firm on $115,000. They are not taking discounts.",
-    "suggested_text": "I respect where your seller wants to be. My client is an active infill builder, so our numbers are tied directly to current build costs and back end resale comps. We are ready to move quickly with zero financing contingencies at $69,000 cash with a 21-day close. This offer is valid for 5 business days.",
-    "final_approved_text": "I respect where your seller wants to be. My client is an active infill builder, so our numbers are tied directly to current build costs and back end resale comps. We are ready to move quickly with zero financing contingencies at $69,000 cash with a 21-day close. This offer is valid for 5 business days.",
+    "suggested_text": "I respect where your seller wants to be. My client is an active infill builder, so our numbers follow current build costs and resale comps. We can move fast at $69,000 cash with no financing contingencies, and the offer is good for 5 business days.",
+    "final_approved_text": "I respect where your seller wants to be. My client is an active infill builder, so our numbers follow current build costs and resale comps. We can move fast at $69,000 cash with no financing contingencies, and the offer is good for 5 business days.",
     "tags": [
       "Land Objections",
       "LANA"
@@ -472,8 +897,8 @@
     "node": "LANA_OBJECTION_WHY_SO_LOW",
     "agent_desk": "LANA",
     "agent_inbound": "Why is your offer so low? That is 40 percent below list price.",
-    "suggested_text": "Running your numbers through our infill builder calculator: finished new construction in this pocket sells around $460,000. At current structure costs of $165 per sqft for a 2,000 sqft build ($330,000), plus our client's standard 18 percent builder margin and holding fees, that puts our maximum land basis right at $69,000 cash. We opened at $69,000 with a 21-day cash close. Would it make sense to send over our contract or full LOI?",
-    "final_approved_text": "Running your numbers through our infill builder calculator: finished new construction in this pocket sells around $460,000. At current structure costs of $165 per sqft for a 2,000 sqft build ($330,000), plus our client's standard 18 percent builder margin and holding fees, that puts our maximum land basis right at $69,000 cash. We opened at $69,000 with a 21-day cash close. Would it make sense to send over our contract or full LOI?",
+    "suggested_text": "Here's how we got there. Finished homes here sell around $460,000, and a 2,000 sqft build at $165 per sqft runs $330,000. After 18 percent builder margin and holding costs, our max land basis is $69,000 cash, and we opened at $69,000. Would it help if I sent the full offer?",
+    "final_approved_text": "Here's how we got there. Finished homes here sell around $460,000, and a 2,000 sqft build at $165 per sqft runs $330,000. After 18 percent builder margin and holding costs, our max land basis is $69,000 cash, and we opened at $69,000. Would it help if I sent the full offer?",
     "tags": [
       "Land Math Drop",
       "LANA"
@@ -485,8 +910,8 @@
     "node": "LANA_OBJECTION_CLIENT_REAL",
     "agent_desk": "LANA",
     "agent_inbound": "Is your client a real builder or are you wholesalers trying to tie up the land?",
-    "suggested_text": "Yes, absolutely. My client is a local residential builder actively pouring foundations and completing spec single family homes in the area. We have verified cash proof of funds and close on vacant lots with zero lender red tape. Happy to send our written contract or LOI to you by text or email.",
-    "final_approved_text": "Yes, absolutely. My client is a local residential builder actively pouring foundations and completing spec single family homes in the area. We have verified cash proof of funds and close on vacant lots with zero lender red tape. Happy to send our written contract or LOI to you by text or email.",
+    "suggested_text": "Yes, absolutely. My client is a local residential builder actively pouring foundations and finishing spec single family homes nearby, with verified cash proof of funds and no lender red tape. I'm happy to send a contract or written offer by text or email.",
+    "final_approved_text": "Yes, absolutely. My client is a local residential builder actively pouring foundations and finishing spec single family homes nearby, with verified cash proof of funds and no lender red tape. I'm happy to send a contract or written offer by text or email.",
     "tags": [
       "Builder Credibility",
       "LANA"
@@ -498,8 +923,8 @@
     "node": "LANA_OBJECTION_SEND_LOI",
     "agent_desk": "LANA",
     "agent_inbound": "Send the formal LOI over so I can show the seller.",
-    "suggested_text": "Awesome, would you prefer the formal written LOI sent over via text here, or directly to your email?",
-    "final_approved_text": "Awesome, would you prefer the formal written LOI sent over via text here, or directly to your email?",
+    "suggested_text": "Sounds good. Would you rather get the offer here by text or in your email?",
+    "final_approved_text": "Sounds good. Would you rather get the offer here by text or in your email?",
     "tags": [
       "LOI Delivery",
       "LANA"
@@ -511,8 +936,8 @@
     "node": "LANA_AGENT_CONSOLIDATION",
     "agent_desk": "LANA",
     "agent_inbound": "[Agent David has 2 active infill lots: 1420 W Jackson St ($69k) and 1428 W Jackson St ($69k)]",
-    "suggested_text": "Hi David, my name is Lana. I'm interested in your listings on W Jackson St. I reviewed the numbers \u2014 I'll be at $138,000 cash with a 21-day close for the package. If this is something your clients are open to, let me know and I can get contracts sent over.",
-    "final_approved_text": "Hi David, my name is Lana. I'm interested in your listings on W Jackson St. I reviewed the numbers \u2014 I'll be at $138,000 cash with a 21-day close for the package. If this is something your clients are open to, let me know and I can get contracts sent over.",
+    "suggested_text": "Hi David, this is Lana. I'm interested in your listings on W Jackson St and I've run the numbers. I can be at $138,000 cash with a 21 day close for the package, and if your clients are open I'll get contracts over.",
+    "final_approved_text": "Hi David, this is Lana. I'm interested in your listings on W Jackson St and I've run the numbers. I can be at $138,000 cash with a 21 day close for the package, and if your clients are open I'll get contracts over.",
     "tags": [
       "Package Consolidation",
       "LANA"

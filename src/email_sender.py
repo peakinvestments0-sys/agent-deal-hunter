@@ -3,10 +3,11 @@ import re
 import json
 import time
 import smtplib
+from email.mime.application import MIMEApplication
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from email.utils import formataddr, formatdate, make_msgid
-from typing import Dict, Any
+from typing import Dict, Any, List, Optional
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA_DIR = os.path.join(BASE_DIR, "data")
@@ -50,11 +51,13 @@ def save_email_settings(settings: Dict[str, Any]):
         json.dump(settings, f, indent=2)
 
 def send_email(recipient_email: str, subject: str, html_body: str, 
-               agent_id: str = "", metadata: Dict[str, Any] = None) -> Dict[str, Any]:
+               agent_id: str = "", metadata: Dict[str, Any] = None,
+               attachments: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
     """
     Sends email via SMTP2GO with full RFC 5322 compliance:
     - Proper Message-ID and Date headers (prevents spam rejection)
     - Full dual-part MIME (rich HTML + authentic plain text fallback)
+    - Optional MIME attachments (e.g. PDF comp report) wrapped in multipart/mixed
     - Formatted quoted display name
     - Port fallback (587 -> 2525)
     """
@@ -73,7 +76,29 @@ def send_email(recipient_email: str, subject: str, html_body: str,
     if not recipient_email or "@" not in recipient_email:
         return {"status": "error", "message": "Invalid recipient email address."}
 
-    msg = MIMEMultipart("alternative")
+    valid_attachments = [
+        att for att in (attachments or [])
+        if isinstance(att, dict) and att.get("content") and att.get("filename")
+    ]
+
+    plain_text = html_to_plain_text(html_body)
+    if valid_attachments:
+        msg = MIMEMultipart("mixed")
+        alt = MIMEMultipart("alternative")
+        alt.attach(MIMEText(plain_text, "plain", "utf-8"))
+        alt.attach(MIMEText(html_body, "html", "utf-8"))
+        msg.attach(alt)
+        for att in valid_attachments:
+            mime_type = str(att.get("mime_type") or "application/pdf")
+            subtype = mime_type.split("/", 1)[1] if "/" in mime_type else "pdf"
+            part = MIMEApplication(att["content"], _subtype=subtype)
+            part.add_header("Content-Disposition", "attachment", filename=att["filename"])
+            msg.attach(part)
+    else:
+        msg = MIMEMultipart("alternative")
+        msg.attach(MIMEText(plain_text, "plain", "utf-8"))
+        msg.attach(MIMEText(html_body, "html", "utf-8"))
+
     msg["Subject"] = subject
     msg["From"] = formataddr((sender_name, sender_email))
     msg["To"] = recipient_email
@@ -81,11 +106,6 @@ def send_email(recipient_email: str, subject: str, html_body: str,
     msg["Date"] = formatdate(localtime=True)
     msg["Message-ID"] = make_msgid(domain="407flips.com")
     msg["MIME-Version"] = "1.0"
-
-    # Authentic plain text version for anti-spam filters
-    plain_text = html_to_plain_text(html_body)
-    msg.attach(MIMEText(plain_text, "plain", "utf-8"))
-    msg.attach(MIMEText(html_body, "html", "utf-8"))
 
     # Connect with port fallback (preferred 587, fallback 2525)
     ports_to_try = [port]
@@ -113,6 +133,11 @@ def send_email(recipient_email: str, subject: str, html_body: str,
     if not sent_successfully:
         return {"status": "error", "message": f"SMTP Error sending email: {str(last_error)}"}
 
+    attached_names = [att["filename"] for att in valid_attachments]
+    log_meta = dict(metadata or {})
+    if attached_names:
+        log_meta["attachments"] = attached_names
+
     try:
         from src.storage import data_manager
         log_entry = {
@@ -124,7 +149,7 @@ def send_email(recipient_email: str, subject: str, html_body: str,
             "subject": subject,
             "message": subject,
             "status": "SENT",
-            "metadata": metadata or {}
+            "metadata": log_meta
         }
         data_manager.log_outreach(log_entry)
 
@@ -140,7 +165,8 @@ def send_email(recipient_email: str, subject: str, html_body: str,
     return {
         "status": "success",
         "message": f"Email successfully dispatched to {recipient_email} via SMTP2GO!",
-        "recipient": recipient_email
+        "recipient": recipient_email,
+        "attachments": attached_names,
     }
 
 def test_smtp_connection() -> Dict[str, Any]:

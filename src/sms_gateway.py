@@ -10,13 +10,92 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA_DIR = os.path.join(BASE_DIR, "data")
 SMS_SETTINGS_FILE = os.path.join(DATA_DIR, "sms_settings.json")
 
+SUFFIX_REGEX = re.compile(
+    r'\b(?:street|st|avenue|ave|boulevard|blvd|road|rd|drive|dr|lane|ln|court|ct|terrace|terr|ter|way|circle|cir|place|pl|parkway|pkwy|highway|hwy|trail|trl|loop|run|path|cove|cv|crossing|xing|pass|trace|trce|alley|aly|bend|bnd)\.?\b',
+    re.IGNORECASE
+)
+DIR_REGEX = re.compile(r'\b(?:n|s|e|w|north|south|east|west|ne|nw|se|sw)\.?\b', re.IGNORECASE)
+UNIT_REGEX = re.compile(r'\b(?:apt|ste|suite|unit|#)\s*[\w-]+\b', re.IGNORECASE)
+
+def clean_address_for_sms(addr: str) -> str:
+    """
+    Cleans physical address for cellular SMS to prevent smartphone OS linkification/underlining.
+    Strips postal suffixes (Blvd, St, Ave, Way, Terr, etc.) leaving natural street reference like '123 Sandbox'.
+    """
+    if not addr or addr in ["the property", "your property", "the listing", "your listing"]:
+        return addr or "the listing"
+    first_part = addr.split(",")[0].strip()
+    clean = UNIT_REGEX.sub("", first_part).strip()
+    parts = clean.split()
+    if len(parts) > 2 and DIR_REGEX.match(parts[-1]):
+        parts = parts[:-1]
+    if len(parts) > 1 and SUFFIX_REGEX.match(parts[-1]):
+        parts = parts[:-1]
+    res = " ".join(parts).strip()
+    if res.isupper():
+        res = res.title()
+    return res or first_part
+
+
+STREET_SUFFIX_PATTERN = re.compile(
+    r'\b(\d+\s+[A-Za-z0-9\s]+?)\s+(?:street|st|avenue|ave|boulevard|blvd|road|rd|drive|dr|lane|ln|court|ct|terrace|terr|ter|way|circle|cir|place|pl|parkway|pkwy|highway|hwy|trail|trl|loop|run|path|cove|cv)\b(?:\s+(?:n|s|e|w|north|south|east|west|ne|nw|se|sw)\b)?(\.?)',
+    re.IGNORECASE
+)
+
 def strip_hyphens_for_sms(text: str) -> str:
-    """Zero hyphens rule for cellular SMS."""
+    """
+    Zero hyphens and zero underlines rule for cellular SMS.
+    1. Zero underlines: Strips HTML tags, Markdown underscores/backticks, and street suffixes that trigger smartphone linkification/underlines.
+    2. Zero hyphens: Strips em-dashes, en-dashes, conversational hyphens, and word hyphens ('as is', 'off market', '21 day', '5 minute', etc.).
+    """
     if not text:
         return ""
-    text = re.sub(r'(\w)-(\w)', r'\1 \2', text)
-    text = re.sub(r'\s*[-–—]\s*', ' ', text)
-    return re.sub(r' +', ' ', text).strip()
+
+    # 1. Strip HTML tags like <u>, <p>, <span>
+    text = re.sub(r'<[^>]+>', '', text)
+
+    # 2. Strip Markdown formatting that could cause underlines or italics (_word_, *word*, `code`)
+    text = re.sub(r'\[([^\]]+)\]\([^\)]+\)', r'\1', text)
+    text = text.replace('_', ' ').replace('*', '').replace('`', '').replace('~', '')
+
+    # 3. Strip ellipses (... or …) so SMS stays crisp and human
+    text = text.replace('…', ' ')
+    text = re.sub(r'\.{2,}', '.', text)
+
+    # 4. Convert specific common hyphenated phrases to natural text (MUST BE BEFORE standalone dash replacement)
+    text = re.sub(r'\bas-is\b', 'as is', text, flags=re.IGNORECASE)
+    text = re.sub(r'\boff-market\b', 'off market', text, flags=re.IGNORECASE)
+    text = re.sub(r'\ball-cash\b', 'cash', text, flags=re.IGNORECASE)
+    text = re.sub(r'\bclean-out(s?)\b', r'cleanout\1', text, flags=re.IGNORECASE)
+    text = re.sub(r'\bfixer-upper\b', 'fixer upper', text, flags=re.IGNORECASE)
+    text = re.sub(r'\bmove-in-ready\b', 'move in ready', text, flags=re.IGNORECASE)
+    text = re.sub(r'\bpre-MLS\b', 'pre MLS', text, flags=re.IGNORECASE)
+
+    # Phone numbers with hyphens: '(407) 815-5043' -> '(407) 815 5043', '407-815-5043' -> '407 815 5043'
+    text = re.sub(r'(\d{3})-(\d{3})-(\d{4})', r'\1 \2 \3', text)
+    text = re.sub(r'(\d{3})-(\d{4})', r'\1 \2', text)
+
+    # Number ranges: '2-3 fixers' -> '2 to 3 fixers'
+    text = re.sub(r'(\d+)\s*-\s*(\d+)', r'\1 to \2', text)
+
+    # Hyphenated word-word: '21-day' -> '21 day', '5-minute' -> '5 minute', etc.
+    text = re.sub(r'(\w+)-(\w+)', r'\1 \2', text)
+
+    # Em/en dashes and dashes surrounded by spaces: convert to natural commas
+    text = text.replace('—', ', ').replace('–', ', ').replace('―', ', ').replace('‒', ' ').replace('−', ' ')
+    text = re.sub(r'\s+-\s+', ', ', text)
+
+    # Any remaining hyphens or dashes anywhere in text: convert to space
+    text = re.sub(r'[-–—]+', ' ', text)
+
+    # Clean up commas and whitespace (preserve commas inside numbers like $260,000)
+    text = re.sub(r'\s+,', ',', text)
+    text = re.sub(r',(?!\d|\s)', ', ', text)
+    text = re.sub(r'(?:,\s*){2,}', ', ', text)
+    text = re.sub(r'\s+', ' ', text)
+    return text.strip()
+
+sanitize_sms_no_underlines_no_hyphens = strip_hyphens_for_sms
 
 def load_sms_settings() -> Dict[str, Any]:
     defaults = {
@@ -26,7 +105,7 @@ def load_sms_settings() -> Dict[str, Any]:
         "password": "",
         "device_id": "",
         "sim_number": 1,
-        "default_template": "Hey {Agent_FirstName}, Brooke here. Saw your listing over on {Listing_Address}. Do you happen to have any off market fixers or pocket listings coming up in {City} before they hit MLS? Happy to have you represent us."
+        "default_template": "Hey {Agent_FirstName}, its Brooke with 407Flips. Was reaching out about any fixer uppers you might have. Got anything coming up?"
     }
     if os.path.exists(SMS_SETTINGS_FILE):
         try:

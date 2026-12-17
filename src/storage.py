@@ -164,6 +164,7 @@ class AgentDataManager:
                 agent["pipeline_stage"] = saved.get("pipeline_stage", agent.get("pipeline_stage", "New Ingest"))
                 agent["tier"] = saved.get("tier", agent.get("tier", "Single Listing Agent"))
                 agent["notes"] = saved.get("notes", "")
+                agent["hud_notes"] = saved.get("hud_notes", agent.get("hud_notes", {}))
                 agent["custom_phone"] = saved.get("custom_phone", "")
                 agent["custom_email"] = saved.get("custom_email", "")
                 agent["pocket_deals"] = saved.get("pocket_deals", [])
@@ -286,6 +287,12 @@ class AgentDataManager:
         return self.cached_agents.get(agent_id)
 
     get_agent_by_id = get_agent
+    find_agent_by_id = get_agent
+
+    def save_agent(self, agent: Dict[str, Any]):
+        aid = agent.get("agent_id") if isinstance(agent, dict) else None
+        if aid:
+            self.update_agent_state(aid, agent)
 
     def find_agent_by_phone(self, phone: str) -> Optional[Dict[str, Any]]:
         p_digits = raw_phone_digits(phone)
@@ -309,6 +316,10 @@ class AgentDataManager:
         return None
 
     def edit_agent(self, agent_id: str, updates: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+        if "hud_notes" in updates:
+            # Keep notes for other listings in the existing agent record.
+            existing = self.pipeline_state.get(agent_id, {}).get("hud_notes", self.cached_agents.get(agent_id, {}).get("hud_notes", {}))
+            updates = {**updates, "hud_notes": {**existing, **updates["hud_notes"]}}
         if "phone" in updates and updates["phone"]:
             updates["phone"] = clean_phone(updates["phone"])
             updates["phone_raw"] = raw_phone_digits(updates["phone"])

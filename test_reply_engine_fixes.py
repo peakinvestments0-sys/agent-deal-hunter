@@ -190,7 +190,7 @@ def run_tests():
         "remarks": "Handyman special, cash only, needs roof."
     }
     hook = lauren_engine.generate_opening_hook(fixer_prop)
-    assert_test("Opener includes full street address (7158 Summit Dr)", "7158 Summit Dr" in hook, f"Hook: {hook}")
+    assert_test("Opener cleans address without road suffix (7158 Summit)", "7158 Summit" in hook and "Summit Dr" not in hook, f"Hook: {hook}")
     assert_test("Opener strictly has zero hyphens", "-" not in hook and "–" not in hook and "—" not in hook, f"Hook: {hook}")
     assert_test("Opener does NOT mention off-MLS private intel", "utilities off" not in hook.lower() and "lien" not in hook.lower(), f"Hook: {hook}")
 

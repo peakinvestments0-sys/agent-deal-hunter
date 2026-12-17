@@ -5,5 +5,61 @@
     "source_desk": "BROOKE",
     "reason": "Agent sent opt-out message",
     "timestamp": "2026-10-03 15:40:59"
+  },
+  {
+    "phone": "(321) 544-5860",
+    "phone_digits": "3215445860",
+    "source_desk": "BROOKE",
+    "reason": "Agent sent opt-out message",
+    "timestamp": "2026-10-06 08:21:45"
+  },
+  {
+    "phone": "(480) 462-5392",
+    "phone_digits": "4804625392",
+    "source_desk": "BROOKE",
+    "reason": "Agent sent opt-out message",
+    "timestamp": "2026-10-06 10:31:51"
+  },
+  {
+    "phone": "(407) 641-2808",
+    "phone_digits": "4076412808",
+    "source_desk": "BROOKE",
+    "reason": "Agent sent opt-out message",
+    "timestamp": "2026-10-06 10:47:53"
+  },
+  {
+    "phone": "(407) 221-7134",
+    "phone_digits": "4072217134",
+    "source_desk": "BROOKE",
+    "reason": "Agent sent opt-out message",
+    "timestamp": "2026-10-06 11:16:16"
+  },
+  {
+    "phone": "(904) 859-9603",
+    "phone_digits": "9048599603",
+    "source_desk": "BROOKE",
+    "reason": "Agent sent opt-out message",
+    "timestamp": "2026-10-06 11:49:25"
+  },
+  {
+    "phone": "(321) 422-9440",
+    "phone_digits": "3214229440",
+    "source_desk": "BROOKE",
+    "reason": "Agent sent opt-out message",
+    "timestamp": "2026-10-06 14:10:07"
+  },
+  {
+    "phone": "(407) 552-1499",
+    "phone_digits": "4075521499",
+    "source_desk": "BROOKE",
+    "reason": "Agent sent opt-out message",
+    "timestamp": "2026-10-06 19:32:44"
+  },
+  {
+    "phone": "(407) 902-6236",
+    "phone_digits": "4079026236",
+    "source_desk": "BROOKE",
+    "reason": "Agent sent opt-out message",
+    "timestamp": "2026-10-07 14:27:07"
   }
 ]

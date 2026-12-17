@@ -39,21 +39,16 @@ except ImportError:
     from sdf_parser import get_area_comp_benchmarks
 
 
-def strip_hyphens_for_sms(text: str) -> str:
-    """
-    Strips em-dashes (—) and en-dashes (–), but preserves standard plain hyphens (-).
-    Prevents carrier UCS-2 SMS encoding fragmentation while allowing hyphenated words like '21-day'.
-    """
-    if not text:
-        return ""
-    # Strip unicode em/en dashes
-    text = re.sub(r'\s*[–—]\s*', ' ', text)
-    # Normalize double spaces
-    text = re.sub(r' +', ' ', text)
-    return text.strip()
+try:
+    from src.sms_gateway import strip_hyphens_for_sms, clean_address_for_sms
+except ImportError:
+    from sms_gateway import strip_hyphens_for_sms, clean_address_for_sms
 
+try:
+    from src.lauren_engine import format_street_address, format_short_k
+except ImportError:
+    from lauren_engine import format_street_address, format_short_k
 
-# Backwards compatibility alias
 sanitize_sms_no_hyphens = strip_hyphens_for_sms
 
 
@@ -123,26 +118,25 @@ def passes_infill_filters(lot: Dict[str, Any]) -> Tuple[bool, List[str]]:
     """
     Evaluates whether a listing qualifies for Lana's Infill Land Buy Box:
     - Vacant residential land only
-    - Lot size: 4,000 sqft to 0.5 acre (~21,780 sqft)
+    - List price: >= $40,000 floor
+    - Lot size: 4,000 sqft to 0.50 acre (21,780 sqft)
     - Days on Market: 60+ DOM floor
     - Active listing status
-    - Excludes floodway/conservation/unbuildable remarks
-    Note: The rigid flat $80k floor has been removed so secondary infill markets
-    like Brevard (Palm Bay, $45k-$65k) and Jacksonville ($40k-$70k) can qualify.
+    - Excludes floodway/conservation/unbuildable/triangular/irregular/flag/retention remarks
     """
     reasons = []
     
-    # 1. Nominal sanity price check (exclude obvious $1 dummy/auction listings)
+    # 1. Minimum list price floor ($40,000)
     list_price = float(lot.get("list_price") or lot.get("price") or 0.0)
-    if list_price < 10000:
-        reasons.append(f"List price ${list_price:,.0f} below nominal $10,000 sanity floor")
+    if list_price < 40000:
+        reasons.append(f"List price ${list_price:,.0f} below $40,000 minimum floor")
 
     # 2. Days On Market Floor (60+ DOM)
     dom = int(lot.get("days_on_market") or lot.get("dom") or 0)
     if dom < 60:
         reasons.append(f"DOM {dom} is under 60-day stale listing threshold")
 
-    # 3. Lot Size (4,000 sqft - 0.5 acre)
+    # 3. Lot Size (4,000 sqft - 0.50 acre / 21,780 sqft)
     acres = float(lot.get("lot_acres") or 0.0)
     sqft = float(lot.get("lot_sqft") or 0.0)
     if acres > 0 and sqft == 0:
@@ -151,10 +145,10 @@ def passes_infill_filters(lot: Dict[str, Any]) -> Tuple[bool, List[str]]:
         acres = sqft / 43560.0
 
     if sqft > 0:
-        if sqft < 3500:
+        if sqft < 4000:
             reasons.append(f"Lot size {sqft:,.0f} sqft is below 4,000 sqft infill minimum")
-        elif sqft > 24000:  # > ~0.55 acre is acreage, not infill
-            reasons.append(f"Lot size {acres:.2f} acres ({sqft:,.0f} sqft) exceeds 0.5 acre infill ceiling")
+        elif sqft > 21780:  # > 0.50 acre exceeds infill ceiling
+            reasons.append(f"Lot size {acres:.2f} acres ({sqft:,.0f} sqft) exceeds 0.50 acre infill ceiling")
 
     # 4. Zoning Verification (Residential / Duplex only)
     zoning = str(lot.get("zoning") or "").lower()
@@ -162,12 +156,14 @@ def passes_infill_filters(lot: Dict[str, Any]) -> Tuple[bool, List[str]]:
         if any(bad in zoning for bad in ["commercial", "industrial", "c-", "i-", "business"]) and not any(ok in zoning for ok in ["residential", "res", "r-", "duplex", "mixed"]):
             reasons.append(f"Zoning '{zoning}' is non-residential")
 
-    # 5. Remarks & Unbuildable Exclusions
+    # 5. Remarks & Unbuildable / Irregular Shape Exclusions
     remarks = str(lot.get("remarks") or lot.get("description") or "").lower()
     exclusion_keywords = [
         "floodway", "conservation easement", "unbuildable", "non buildable",
         "cannot build", "wetlands throughout", "wetlands entire", "no road access",
-        "landlocked", "commercial zoned only"
+        "landlocked", "commercial zoned only",
+        "triangular", "triangle", "pie-shaped", "pie shaped",
+        "irregular", "flag lot", "wedge", "narrow strip", "retention", "drainage",
     ]
     for kw in exclusion_keywords:
         if kw in remarks:
@@ -348,6 +344,20 @@ class LanaEngine:
 
         lot_id = lot_data.get("id") or f"lot_{int(time.time())}_{address.replace(' ', '_')[:20]}"
 
+        remarks_str = lot_data.get("remarks", "") or ""
+        redfin_url = (lot_data.get("redfin_url") or lot_data.get("url") or "").strip()
+        photo_url = (lot_data.get("photo_url") or lot_data.get("image_url") or "").strip()
+        if not redfin_url and remarks_str:
+            m_rf = re.search(r"(https?://(?:www\.)?redfin\.com/[^\s,;\"']+)", remarks_str)
+            if m_rf:
+                redfin_url = m_rf.group(1).strip()
+        if not photo_url and remarks_str:
+            m_ph = re.search(r"Photo:\s*(https?://[^\s,;\"']+)", remarks_str, re.IGNORECASE) or re.search(
+                r"(https?://ssl\.cdn-redfin\.com/photo/[^\s,;\"']+)", remarks_str
+            )
+            if m_ph:
+                photo_url = m_ph.group(1).strip()
+
         return {
             "id": lot_id,
             "address": address,
@@ -364,12 +374,12 @@ class LanaEngine:
             "agent_phone": lot_data.get("agent_phone", ""),
             "agent_email": lot_data.get("agent_email", ""),
             "brokerage": lot_data.get("brokerage", "Local Realty"),
-            "remarks": lot_data.get("remarks", ""),
-            "redfin_url": (lot_data.get("redfin_url") or lot_data.get("url") or "").strip(),
-            "photo_url": (lot_data.get("photo_url") or lot_data.get("image_url") or "").strip(),
+            "remarks": remarks_str,
+            "redfin_url": redfin_url,
+            "photo_url": photo_url,
             "neighborhood_code": nbrhd,
             "market_area": mkt_ar,
-            "close_days": int(lot_data.get("close_days") or 21),
+            "close_days": int(lot_data.get("close_days") or 30),
             "qualifies_infill": qualifies,
             "filter_notes": filter_reasons,
             "underwriting": underwriting,
@@ -381,33 +391,26 @@ class LanaEngine:
             "loi_sent": False
         }
 
-    def generate_opener_sms(self, lot: Dict[str, Any], close_days: int = 21) -> str:
+    def generate_opener_sms(self, lot: Dict[str, Any], close_days: int = 30) -> str:
         """
-        Direct Lana Cash Offer Opener (Canonical):
-        'Hi [Name], my name is Lana. I'm interested in your listing on [Street]. 
-         I reviewed the numbers — I'll be at $[Offer] cash with a [N]-day close. 
-         If this is something your client is interested in, let me know and I can get a contract sent over.'
+        Direct Lana Cash Offer Opener (merged opener + key terms, 30 day close).
         """
         agent_name = (lot.get("agent_name") or "there").split()[0].title()
         addr = lot.get("address", "the lot")
-        
-        # Extract street portion (e.g., 'Michigan Ave' from '4122 Michigan Ave')
-        street_match = re.search(r'^\d+\s+(.*)$', addr.split(',')[0].strip())
-        street = street_match.group(1) if street_match else addr.split(',')[0].strip()
+        street = clean_address_for_sms(addr)
 
         uw = lot.get("underwriting") or {}
         offer = float(uw.get("offer_price") or uw.get("target_offer") or round(lot.get("list_price", 100000) * 0.60, -2))
-        effective_close = int(lot.get("close_days") or close_days)
 
         template = (
-            "Hi {agent_name}, my name is Lana. I'm interested in your listing on {street}. "
-            "I reviewed the numbers — I'll be at ${offer:,.0f} cash with a {close_days}-day close. "
-            "If this is something your client is interested in, let me know and I can get a contract sent over."
+            "Hello {agent_name}, this is Lana. I like your listing on {street} and ran the numbers. "
+            "I can be at ${offer:,.0f} cash as is with $2,500 EMD, a 14 day inspection, and a 30 day close. "
+            "Your commission is protected. If your seller is open, I'll send a contract over."
         )
-        rendered = template.format(agent_name=agent_name, street=street, offer=offer, close_days=effective_close)
+        rendered = template.format(agent_name=agent_name, street=street, offer=offer)
         return strip_hyphens_for_sms(rendered)
 
-    def generate_doorbell_sms(self, lot: Dict[str, Any], close_days: int = 21) -> str:
+    def generate_doorbell_sms(self, lot: Dict[str, Any], close_days: int = 30) -> str:
         """Alias for generate_opener_sms."""
         return self.generate_opener_sms(lot, close_days=close_days)
 
@@ -418,13 +421,12 @@ class LanaEngine:
         """
         agent_name = (lot.get("agent_name") or "there").split()[0].title()
         addr = lot.get("address", "the lot")
-        street_match = re.search(r'^\d+\s+(.*)$', addr.split(',')[0].strip())
-        street = street_match.group(1) if street_match else addr.split(',')[0].strip()
+        street = clean_address_for_sms(addr)
 
         uw = lot.get("underwriting") or {}
         offer = float(uw.get("offer_price") or uw.get("target_offer") or round(lot.get("list_price", 100000) * 0.60, -2))
 
-        template = "Hi {agent_name}, is {street} still available? Would your client reconsider my offer of ${offer:,.0f}?"
+        template = "Hi {agent_name}, is {street} still available? Would your client take another look at ${offer:,.0f}?"
         rendered = template.format(agent_name=agent_name, street=street, offer=offer)
         return strip_hyphens_for_sms(rendered)
 
@@ -443,7 +445,7 @@ class LanaEngine:
             })
         return results
 
-    def generate_loi_sms(self, lot: Dict[str, Any], close_days: int = 21) -> str:
+    def generate_loi_sms(self, lot: Dict[str, Any], close_days: int = 30) -> str:
         """
         Generates condensed LOI terms text for 1-click delivery via SMS/text.
         """
@@ -454,81 +456,166 @@ class LanaEngine:
         effective_close = int(lot.get("close_days") or close_days)
 
         template = (
-            "LOI Terms for {address}: Purchase Price: ${offer:,.0f} Cash. Earnest Money: $2,500. "
-            "Feasibility Period: 14 days. Closing: {close_days} days. Full listing commission protected. "
-            "Proof of funds verified. Let me know if you would like me to text or email the contract. Lana"
+            "Here are the offer terms for {address}: ${offer:,.0f} cash, $2,500 EMD, "
+            "14 day inspection, {close_days} day close. Listing commission is protected "
+            "and proof of funds is verified, so let me know if it works to open escrow. Lana"
         )
         rendered = template.format(agent_name=agent_name, address=addr, offer=offer, close_days=effective_close)
         return strip_hyphens_for_sms(rendered)
 
-    def generate_loi_email_html(self, lot: Dict[str, Any], close_days: int = 21) -> str:
-        """Generates formal written LOI terms for Email delivery."""
-        agent_name = (lot.get("agent_name") or "Listing Agent").title()
-        addr = lot.get("address", "Subject Vacant Parcel")
-        uw = lot.get("underwriting") or {}
-        offer = float(uw.get("offer_price") or uw.get("target_offer") or round(lot.get("list_price", 100000) * 0.60, -2))
-        list_price = float(lot.get("list_price", offer * 1.5))
-        effective_close = int(lot.get("close_days") or close_days)
-
-        html = f"""
-        <div style="font-family: Arial, sans-serif; max-width: 650px; margin: 0 auto; color: #1e293b; line-height: 1.6;">
-            <div style="background: #0f172a; padding: 20px; border-radius: 8px 8px 0 0; color: white;">
-                <h2 style="margin: 0; color: #38bdf8; font-size: 20px;">LETTER OF INTENT TO PURCHASE VACANT LAND</h2>
-                <p style="margin: 4px 0 0 0; font-size: 13px; color: #94a3b8;">Commercial & Residential Builder Acquisitions</p>
-            </div>
-            <div style="border: 1px solid #e2e8f0; border-top: none; padding: 24px; border-radius: 0 0 8px 8px; background: #ffffff;">
-                <p>Dear {agent_name},</p>
-                <p>Please present this Letter of Intent (LOI) to the seller of <strong>{addr}</strong>. Our builder client is ready to execute a contract immediately upon mutual agreement on the core terms below:</p>
-                
-                <table style="width: 100%; border-collapse: collapse; margin: 20px 0; font-size: 14px;">
-                    <tr style="border-bottom: 1px solid #e2e8f0;">
-                        <td style="padding: 10px; font-weight: bold; width: 40%; color: #475569;">Property Address:</td>
-                        <td style="padding: 10px; color: #0f172a;">{addr}</td>
-                    </tr>
-                    <tr style="border-bottom: 1px solid #e2e8f0; background: #f8fafc;">
-                        <td style="padding: 10px; font-weight: bold; color: #475569;">Current List Price:</td>
-                        <td style="padding: 10px; color: #0f172a;">${list_price:,.0f}</td>
-                    </tr>
-                    <tr style="border-bottom: 1px solid #e2e8f0;">
-                        <td style="padding: 10px; font-weight: bold; color: #475569;">Cash Purchase Price:</td>
-                        <td style="padding: 10px; font-weight: bold; color: #16a34a; font-size: 16px;">${offer:,.0f}</td>
-                    </tr>
-                    <tr style="border-bottom: 1px solid #e2e8f0; background: #f8fafc;">
-                        <td style="padding: 10px; font-weight: bold; color: #475569;">Financing Terms:</td>
-                        <td style="padding: 10px; color: #0f172a;">All Cash (Zero Financing Contingency)</td>
-                    </tr>
-                    <tr style="border-bottom: 1px solid #e2e8f0;">
-                        <td style="padding: 10px; font-weight: bold; color: #475569;">Earnest Money Deposit:</td>
-                        <td style="padding: 10px; color: #0f172a;">$2,500 deposited within 3 days of execution</td>
-                    </tr>
-                    <tr style="border-bottom: 1px solid #e2e8f0; background: #f8fafc;">
-                        <td style="padding: 10px; font-weight: bold; color: #475569;">Feasibility / Study Period:</td>
-                        <td style="padding: 10px; color: #0f172a;">14 days for builder site survey and utility checks</td>
-                    </tr>
-                    <tr style="border-bottom: 1px solid #e2e8f0;">
-                        <td style="padding: 10px; font-weight: bold; color: #475569;">Closing Date:</td>
-                        <td style="padding: 10px; color: #0f172a;">{effective_close} days from effective date</td>
-                    </tr>
-                    <tr style="border-bottom: 1px solid #e2e8f0; background: #f8fafc;">
-                        <td style="padding: 10px; font-weight: bold; color: #475569;">Broker Commission:</td>
-                        <td style="padding: 10px; color: #0f172a;">Full commission as published in MLS protected and paid at closing</td>
-                    </tr>
-                    <tr>
-                        <td style="padding: 10px; font-weight: bold; color: #475569;">Offer Expiration:</td>
-                        <td style="padding: 10px; color: #dc2626;">5 business days from transmission</td>
-                    </tr>
-                </table>
-
-                <p style="font-size: 13px; color: #64748b; margin-top: 24px;">Proof of funds is available upon request. To proceed, please reply to this email or text confirmation to have the contract delivered.</p>
-                
-                <div style="margin-top: 24px; padding-top: 16px; border-top: 1px solid #e2e8f0;">
-                    <p style="margin: 0; font-weight: bold; color: #0f172a;">Lana</p>
-                    <p style="margin: 2px 0 0 0; font-size: 13px; color: #64748b;">Infill Land Acquisitions Coordinator | Peak Investments</p>
-                </div>
-            </div>
-        </div>
+    def generate_loi_email(
+        self,
+        lot: Dict[str, Any],
+        offer_override: Optional[float] = None,
+        close_days: Optional[int] = None,
+        inspection_days: int = 14,
+        acceptance_days: int = 2,
+    ) -> Tuple[str, str]:
         """
-        return html.strip()
+        Locked Pair 1 — Lana Vacant Land LOI Offer Email (matches Lauren's clean human style).
+        Returns (subject, html_body).
+        """
+        raw_agent_name = (lot.get("agent_name") or "there").strip()
+        agent_first = raw_agent_name.split()[0].title() if raw_agent_name else "there"
+        street = format_street_address(lot.get("address") or "the lot")
+
+        uw = lot.get("underwriting") or {}
+        if offer_override is not None and float(offer_override) > 0:
+            offer = float(offer_override)
+        else:
+            offer = float(uw.get("offer_price") or uw.get("target_offer") or round(lot.get("list_price", 100000) * 0.60, -2))
+
+        eff_close = int(close_days or lot.get("close_days") or 30)
+        closing_timeline = f"{eff_close} days or sooner"
+        insp = int(inspection_days or 14)
+        acc = int(acceptance_days or 2)
+
+        subject = f"Offer on {street}"
+        html = (
+            f"<p>Hello {agent_first},</p>\n"
+            f"<p>Following up for Lana on {street}. I put together a cash offer for you to share with the seller.</p>\n"
+            f"<p>I can be at ${offer:,.0f} cash for the lot, as is. It's a $2,500 EMD with a {insp} day inspection "
+            f"so I can verify building plans with the city, and closing in {closing_timeline}. "
+            "I cover closing costs, and since I'm unrepresented you keep both sides and the full commission. "
+            f"The offer is good for {acc} days.</p>\n"
+            "<p>Let me know what the seller thinks, and if it works I'll get a contract right over.</p>\n"
+            "<p>Thanks,<br>\n"
+            "Johnathan Roberts<br>\n"
+            "john@407flips.com<br>\n"
+            "(407) 815-5043<br>\n"
+            "407flips.com</p>"
+        )
+        return subject, html
+
+    def generate_loi_email_html(self, lot: Dict[str, Any], close_days: int = 30) -> str:
+        """Backwards-compatible wrapper returning the locked Lana LOI HTML body."""
+        _, html = self.generate_loi_email(lot, close_days=close_days)
+        return html
+
+    def generate_loi_heads_up_sms(self, lot: Dict[str, Any], offer_override: Optional[float] = None) -> str:
+        """
+        Locked Pair 1 — Lana LOI Heads-Up SMS (auto-sent only after SMTP2GO confirms email success).
+        """
+        raw_agent_name = (lot.get("agent_name") or "there").strip()
+        agent_first = raw_agent_name.split()[0].title() if raw_agent_name else "there"
+        street = format_street_address(lot.get("address") or "the lot")
+
+        uw = lot.get("underwriting") or {}
+        if offer_override is not None and float(offer_override) > 0:
+            offer = float(offer_override)
+        else:
+            offer = float(uw.get("offer_price") or uw.get("target_offer") or round(lot.get("list_price", 100000) * 0.60, -2))
+
+        sms_text = (
+            f"Hello {agent_first}, it's Lana. We just emailed over our offer on {street} "
+            f"at {format_short_k(offer)} cash as is. "
+            "Let me know what the seller thinks when you get a chance to present it."
+        )
+        return strip_hyphens_for_sms(sms_text)
+
+    def generate_contract_offer_email(
+        self,
+        lot: Dict[str, Any],
+        offer_override: Optional[float] = None,
+        inspection_days: int = 14,
+        closing_timeline: str = "30 days or sooner",
+        acceptance_days: int = 2,
+    ) -> Tuple[str, str]:
+        """
+        Written Cash Offer Email for a Lana vacant lot (attached filled offer PDF,
+        never says 'FAR/BAR', clearly framed as an offer for seller review).
+        Returns (subject, html_body).
+        """
+        raw_agent_name = (lot.get("agent_name") or "there").strip()
+        agent_first = raw_agent_name.split()[0].title() if raw_agent_name else "there"
+        street = format_street_address(lot.get("address") or "the property")
+
+        uw = lot.get("underwriting") or {}
+        if offer_override is not None and float(offer_override) > 0:
+            offer = float(offer_override)
+        else:
+            offer = float(uw.get("offer_price") or uw.get("target_offer") or round(lot.get("list_price", 100000) * 0.60, -2))
+
+        subject = f"Cash Offer - {street}"
+        html_body = (
+            f"<p>Hi {agent_first},</p>"
+            f"<p>I have reviewed the lot at <strong>{street}</strong> and attached our written cash offer "
+            f"at <strong>${offer:,.0f}</strong>, as-is, for your seller to review.</p>"
+            f"<p>Here is a quick summary of the proposed terms:</p>"
+            f"<ul>"
+            f"<li><strong>Purchase Price:</strong> ${offer:,.0f} cash, as-is</li>"
+            f"<li><strong>Earnest Money Deposit:</strong> $2,500</li>"
+            f"<li><strong>Inspection Period:</strong> {int(inspection_days)} days</li>"
+            f"<li><strong>Closing:</strong> {closing_timeline}</li>"
+            f"<li><strong>Closing Costs:</strong> Buyer pays standard closing costs</li>"
+            f"<li><strong>Brokerage Commission:</strong> No buyer's agent, listing side commission fully protected</li>"
+            f"<li><strong>Offer Review Window:</strong> {int(acceptance_days)} days</li>"
+            f"</ul>"
+            f"<p>Please present this written offer to your seller and let us know their thoughts. "
+            f"Once agreed, we can send the final copy through PandaDoc for quick electronic signature.</p>"
+            f"<p>Thanks,<br>"
+            f"<strong>Johnathan Roberts</strong><br>"
+            f"<a href=\"mailto:john@407flips.com\" style=\"color: #0284c7; text-decoration: underline;\">john@407flips.com</a><br>"
+            f"(407) 815-5043<br>"
+            f"<a href=\"https://407flips.com\" target=\"_blank\" style=\"color: #0284c7; text-decoration: underline;\">407flips.com</a></p>"
+        )
+        return subject, html_body
+
+    def generate_contract_offer_heads_up_sms(self, lot: Dict[str, Any], offer_override: Optional[float] = None) -> str:
+        """
+        Lana Written Offer Heads-Up SMS (pre-agreement offer for seller review;
+        distinct from PandaDoc post-acceptance final contract SMS and never says 'FAR/BAR').
+        """
+        raw_agent_name = (lot.get("agent_name") or "there").strip()
+        agent_first = raw_agent_name.split()[0].title() if raw_agent_name else "there"
+        street = format_street_address(lot.get("address") or "the lot")
+
+        uw = lot.get("underwriting") or {}
+        if offer_override is not None and float(offer_override) > 0:
+            offer = float(offer_override)
+        else:
+            offer = float(uw.get("offer_price") or uw.get("target_offer") or round(lot.get("list_price", 100000) * 0.60, -2))
+
+        sms_text = (
+            f"Hello {agent_first}, it's Lana. We just emailed over a written offer on {street} "
+            f"at {format_short_k(offer)} cash as is for the seller to review. "
+            "Let me know what they think once you get a chance to present it."
+        )
+        return strip_hyphens_for_sms(sms_text)
+
+    def generate_pandadoc_heads_up_sms(self, lot: Dict[str, Any]) -> str:
+        """
+        Locked Pair 2 — Lana PandaDoc Final Contract Heads-Up SMS (post-acceptance only).
+        """
+        raw_agent_name = (lot.get("agent_name") or "there").strip()
+        agent_first = raw_agent_name.split()[0].title() if raw_agent_name else "there"
+        street = format_street_address(lot.get("address") or "the lot")
+
+        sms_text = (
+            f"Hello {agent_first}, it's Lana. We just sent the contract for {street} "
+            "over through PandaDoc for signature. Looking forward to getting this one closed with you."
+        )
+        return strip_hyphens_for_sms(sms_text)
 
     def consolidate_agent_listings(self, agent_name: str, lots: List[Dict[str, Any]], close_days: int = 21) -> Dict[str, Any]:
         """
@@ -550,9 +637,9 @@ class LanaEngine:
         streets_str = " and ".join(street_list[:2]) if len(street_list) <= 2 else f"{street_list[0]} and {len(street_list)-1} other parcels"
         
         sms_text = (
-            f"Hi {first_name}, my name is Lana. I'm interested in your listings on {streets_str}. "
-            f"I reviewed the numbers — I'll be at ${total_offer:,.0f} cash with a {close_days}-day close for the package. "
-            f"If this is something your clients are open to, let me know and I can get contracts sent over."
+            f"Hi {first_name}, this is Lana. I'm interested in your listings on {streets_str} and I've run the numbers. "
+            f"I can be at ${total_offer:,.0f} cash with a {close_days} day close for the package, "
+            f"and if your clients are open I'll get contracts over."
         )
         sms_clean = strip_hyphens_for_sms(sms_text)
         return {
@@ -584,8 +671,7 @@ class LanaEngine:
         clean = inbound_text.lower().strip()
         agent_name = (lot.get("agent_name") or "there").split()[0].title()
         addr = lot.get("address", "the lot")
-        street_match = re.search(r'^\d+\s+(.*)$', addr.split(',')[0].strip())
-        street = street_match.group(1) if street_match else addr.split(',')[0].strip()
+        street = clean_address_for_sms(addr)
         
         uw = lot.get("underwriting") or calculate_residual_land_value(lot.get("list_price", 100000), lot.get("county", "ORANGE"))
         target_offer = float(uw.get("offer_price") or uw.get("target_offer") or 60000.0)
@@ -602,7 +688,7 @@ class LanaEngine:
             re.search(r'\b(send\s+(?:over\s+)?(?:me\s+)?(?:the\s+|an\s+)?(?:loi|contract|offer|email)|email\s+it|text\s+it|what\'?s\s+your\s+offer|send\s+it\s+over|let\s+me\s+see\s+it|yes|send\s+contract)\b', clean)
             or re.search(r'\b(send|email|text)\b.*\b(contract|loi)\b', clean)
         ):
-            reply = "Awesome, would you prefer the formal written LOI sent over via text here, or directly to your email?"
+            reply = "Sounds good. Would you rather get the offer here by text or in your email?"
             clean_reply = strip_hyphens_for_sms(reply)
             return {
                 "node": "LANA_SEND_LOI",
@@ -617,13 +703,14 @@ class LanaEngine:
             stepped_offer = step_up_counter_offer(target_offer, max_payable, 2500.0)
             if stepped_offer > target_offer:
                 reply = (
-                    f"I reviewed this with my client. We have a little room to bridge the gap and can come up to "
-                    f"${stepped_offer:,.0f} cash with the same {close_days}-day close. Would that get this across the finish line for your seller?"
+                    f"I talked it over with my client and we have a little room to bridge the gap. "
+                    f"We can come up to ${stepped_offer:,.0f} cash with the same {close_days} day close. "
+                    f"Would that get it across the finish line for your seller?"
                 )
             else:
                 reply = (
                     f"My client's maximum ceiling on this parcel based on build costs is ${max_payable:,.0f} cash. "
-                    f"We can step up to ${max_payable:,.0f} with a {close_days}-day close if we can wrap this up this week."
+                    f"We can step up to ${max_payable:,.0f} with a {close_days} day close if we can wrap this up this week."
                 )
             clean_reply = strip_hyphens_for_sms(reply)
             return {
@@ -638,9 +725,9 @@ class LanaEngine:
         # 3. Price is Firm Objection
         if re.search(r'\b(firm|not negotiable|won\'?t take less|no lowballs|asking price only|full price|no discounts)\b', clean):
             reply = (
-                f"I respect where your seller wants to be. My client is an active infill builder, so our numbers are tied "
-                f"directly to current build costs and back end resale comps. We are ready to move quickly with zero financing "
-                f"contingencies at ${target_offer:,.0f} cash with a {close_days}-day close. This offer is valid for 5 business days."
+                f"I respect where your seller wants to be. My client is an active infill builder, so our numbers follow "
+                f"current build costs and resale comps. We can move fast at ${target_offer:,.0f} cash with no financing "
+                f"contingencies, and the offer is good for 5 business days."
             )
             clean_reply = strip_hyphens_for_sms(reply)
             return {
@@ -651,14 +738,21 @@ class LanaEngine:
                 "action": "HOLD_FIRM"
             }
 
-        # 4. "Why so low" / Build-Cost Math Drop
-        if re.search(r'\b(why so low|how did you get|breakdown|too low|insulting|explain the price|ridiculous|makes no sense)\b', clean):
-            reply = (
-                f"Running your numbers through our infill builder calculator: finished new construction in this pocket sells around "
-                f"${finished_val:,.0f}. At current structure costs of ${build_cost_psf:.0f} per sqft for a {planned_sqft:,.0f} sqft build "
-                f"(${total_build:,.0f}), plus our client's standard {builder_margin_pct:.0f} percent builder margin and holding fees, that puts our "
-                f"maximum land basis right at ${max_payable:,.0f} cash. We opened at ${target_offer:,.0f} with a {close_days}-day cash close. Would it make sense to send over our contract or full LOI?"
-            )
+        # 4. "Why so low" / Local Sold Land Comp Breakdown
+        if re.search(r'\b(why so low|so low|how did you get|breakdown|too low|insulting|explain the price|ridiculous|makes no sense)\b', clean):
+            land_comp_val = float(uw.get("land_comp_value") or 0.0)
+            if land_comp_val > 0:
+                reply = (
+                    f"Here's how we got there. Similar vacant lots in this area have been closing around "
+                    f"${land_comp_val:,.0f}, which puts our max cash basis at ${max_payable:,.0f}, "
+                    f"and we opened at ${target_offer:,.0f}. Would it help if I sent the full offer?"
+                )
+            else:
+                reply = (
+                    f"Here's how we got there. Based on recent vacant lot sales in this pocket, "
+                    f"our max cash basis is ${max_payable:,.0f}, and we opened at ${target_offer:,.0f}. "
+                    f"Would it help if I sent the full offer?"
+                )
             clean_reply = strip_hyphens_for_sms(reply)
             return {
                 "node": "LANA_MATH_DROP",
@@ -671,9 +765,9 @@ class LanaEngine:
         # 5. Wholesaler Vetting -> Builder Credentials
         if re.search(r'\b(who is your client|are they real|proof of funds|pof|who is the builder|real buyer|scam|wholesaler|actual builder)\b', clean):
             reply = (
-                f"Yes, absolutely. My client is a local residential builder actively pouring foundations and completing spec "
-                f"single family homes in the area. We have verified cash proof of funds and close on vacant lots with zero lender "
-                f"red tape. Happy to send our written contract or LOI to you by text or email."
+                f"Yes, absolutely. My client is a local residential builder actively pouring foundations and finishing spec "
+                f"single family homes nearby, with verified cash proof of funds and no lender red tape. "
+                f"I'm happy to send a contract or written offer by text or email."
             )
             clean_reply = strip_hyphens_for_sms(reply)
             return {
@@ -687,8 +781,8 @@ class LanaEngine:
         # 6. Identity -> Local Builder Partner
         if re.search(r'\b(who is this|what company|who are you|who am i speaking with|company are you with|what\'?s your name)\b', clean):
             reply = (
-                f"Hi {agent_name}, this is Lana with Peak Investments. We partner with local residential home builders "
-                f"acquiring buildable infill lots for spec new construction."
+                f"Hi {agent_name}, this is Lana with Peak Investments. We partner with local home builders "
+                f"to acquire buildable infill lots for spec new construction."
             )
             clean_reply = strip_hyphens_for_sms(reply)
             return {
@@ -702,8 +796,9 @@ class LanaEngine:
         # 7. Other Buyer Interest
         if re.search(r'\b(other offers?|multiple offers?|lot of interest|have an offer|about to go under contract)\b', clean):
             reply = (
-                f"Understood, that makes complete sense. If your current buyer stalls on financing or feasibility, "
-                f"we are ready to step in at ${target_offer:,.0f} cash with a {close_days}-day close. This offer is valid for 5 business days."
+                f"Understood, that makes sense. A lot of retail buyers are struggling to get construction loans right now. "
+                f"If your current buyer stalls on financing or feasibility, we can step in at ${target_offer:,.0f} cash "
+                f"with a {close_days} day close, good for 5 business days."
             )
             clean_reply = strip_hyphens_for_sms(reply)
             return {
@@ -717,7 +812,7 @@ class LanaEngine:
         # Default fallback: reiterate clean offer terms
         fallback_reply = (
             f"Thanks for following up {agent_name}. We reviewed the numbers on {street} and are at ${target_offer:,.0f} cash "
-            f"with a {close_days}-day close. Let me know if you would like me to get a contract or LOI sent over."
+            f"with a {close_days} day close. Let me know if you would like me to get a contract or written offer sent over."
         )
         clean_fallback = strip_hyphens_for_sms(fallback_reply)
         return {

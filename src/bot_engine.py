@@ -20,16 +20,12 @@ DATA_DIR = os.path.join(BASE_DIR, "data")
 BOT_SETTINGS_FILE = os.path.join(DATA_DIR, "bot_settings.json")
 TRAINING_DATA_FILE = os.path.join(DATA_DIR, "training_golden_replies.json")
 
-def sanitize_sms_no_hyphens(text: str) -> str:
-    """
-    Strips em-dashes (—) and en-dashes (–), but preserves standard plain hyphens (-).
-    Prevents carrier UCS-2 SMS encoding fragmentation while allowing hyphenated words like '21-day'.
-    """
-    if not text:
-        return ""
-    text = re.sub(r'\s*[–—]\s*', ' ', text)
-    text = re.sub(r' +', ' ', text)
-    return text.strip()
+try:
+    from src.sms_gateway import strip_hyphens_for_sms, clean_address_for_sms
+except ImportError:
+    from sms_gateway import strip_hyphens_for_sms, clean_address_for_sms
+
+sanitize_sms_no_hyphens = strip_hyphens_for_sms
 
 DEFAULT_BOT_SETTINGS = {
     "enabled": True,
@@ -54,42 +50,43 @@ DEFAULT_BOT_SETTINGS = {
 # --- Standard Script Constants from Lead Vetting Flow Chart ---
 SCRIPTS = {
     # Entry Hook
-    "ENTRY_HOOK": "Amazing, what can you share with me about this one?",
+    "ENTRY_HOOK": "What can you share with me about this one?",
     
     # On-Market Branch
-    "ON_MARKET_CHECK_OFFERS": "Awesome, I see its currently listed on market. Do you have any offers on the table?",
-    "ON_MARKET_TURNKEY_DOM": "Amazing. This one looks beautiful. I see you guys have had it on the market for {dom} days. What are the sellers looking to do?",
-    "ON_MARKET_TURNKEY_CREATIVE": "Great. Makes a ton of sense. Normally we buy the fixer uppers like everyone else. For a turnkey property like this one we can pay close to retail but it has to be on creative terms. Would they be open to that conversation?",
-    "ON_MARKET_NEEDS_WORK_NEGOTIABLE": "Perfect. For properties like this one, we can come in with a cash offer but its typically going to be less than what the list price is. Are the sellers negotiable?",
-    "ON_MARKET_NEEDS_WORK_PHOTOS": "Amazing. Well I have all the photos online, is there anything else I should know before we start to evaluate the property?",
+    "ON_MARKET_CHECK_OFFERS": "Got it, do you have any offers on the table yet?",
+    "ON_MARKET_TURNKEY_DOM": "Got it, looks clean. What are the sellers looking to do on it?",
+    "ON_MARKET_TURNKEY_CREATIVE": "Makes sense. For cleaner houses we can pay near retail on creative terms, would they be open to that?",
+    "ON_MARKET_NEEDS_WORK_NEGOTIABLE": "Got it. For fixer projects we can do cash below list price, are the sellers negotiable?",
+    "ON_MARKET_NEEDS_WORK_PHOTOS": "Got it, anything else I should know before we run numbers on it?",
     
     # Off-Market Branch
-    "OFF_MARKET_CONDITION": "What can you tell me about the condition? What kind of shape are the roof, AC, and interior in?",
-    "OFF_MARKET_PHOTOS": "Perfect, do you have any photos, a walkthrough link, or lockbox code by chance?",
-    "OFF_MARKET_PRICE": "Thank you for that. What are they looking to get?",
+    "OFF_MARKET_CONDITION": "Got it, what kind of shape is it in? Needs a full gut or just roof, ac etc..",
+    "OFF_MARKET_PHOTOS": "Do you have any photos, walkthrough link or lockbox code?",
+    "OFF_MARKET_PRICE": "What ballpark are they looking to get?",
     
     # Off-Market Updated & Asking > Zestimate
-    "OFF_MARKET_UPDATED_CREATIVE": "Amazing. Well the house sounds incredible. We typically like to buy the homes that need some work. For this one, it sounds like its pretty much ready to go. The only way I can pay their retail price on this one would have to be on creative terms. Are they open to that discussion?",
+    "OFF_MARKET_UPDATED_CREATIVE": "Makes sense. For cleaner houses we can pay near retail on creative terms, would they be open to that?",
     
     # Off-Market Fixer & Asking <= 80% Zestimate (THE GOLD)
-    "OFF_MARKET_GOLD_TIMELINE": "Great, thank you for sharing this with me. How soon are the sellers looking to make a decision?",
-    "OFF_MARKET_GOLD_SET_APPT": "Great. I will go ahead and set you up with my partner John who does all of our deal evaluations and see if we can get you a competitive offer. Would later today or tomorrow morning work better for a quick 5-minute call?",
+    "OFF_MARKET_GOLD_TIMELINE": "How soon are the sellers looking to make a decision?",
+    "OFF_MARKET_GOLD_SET_APPT": "Got the info, thanks. I'll have {partner_name} pencil it out and reach back out if the numbers make sense.",
     
-    # Handoff & Appointment Closes
-    "MATT_APPOINTMENT_REQUEST": "Great. I will go ahead and set you up with my partner John who does all of our deal evaluations and see if we can get you a competitive offer. Would later today or tomorrow morning work better for a quick 5-minute call?",
-    "MATT_APPOINTMENT_CLARIFY": "Awesome. Would later today or tomorrow morning work better for a quick 5-minute call with John?",
-    "MATT_APPOINTMENT_CONFIRMED": "Sounds great! I have scheduled John to call you at {time} from our office line (407) 815-5043. We look forward to connecting and seeing if we can make a deal work together.",
+    # Handoff Closes
+    "MATT_APPOINTMENT_REQUEST": "Got the info, thanks. I'll have {partner_name} pencil it out and reach back out if the numbers make sense.",
+    "MATT_APPOINTMENT_CLARIFY": "Got the info, thanks. I'll have {partner_name} pencil it out and reach back out if the numbers make sense.",
+    "MATT_APPOINTMENT_CONFIRMED": "Got the info, thanks. I'll have {partner_name} pencil it out and reach back out if the numbers make sense.",
     
     # Tier 2 Nurture Pivot
-    "TIER_2_NURTURE_ASK": "Perfect, I completely understand. We buy all types of properties in all kinds of situations. Do you know of anyone that may have a fixer upper coming soon?",
-    "TIER_2_NURTURE_SAVED": "No problem at all! Keep our info handy and please let us know whenever you come across any off-market or fixer properties. Happy to have you represent us!",
+    "TIER_2_NURTURE_ASK": "No worries, mind if I check back in down the road or keep me in mind if anything pops up. Thanks.",
+    "TIER_2_NURTURE_SAVED": "No worries, mind if I check back in down the road or keep me in mind if anything pops up. Thanks.",
 
     # Identity & Persona Inquiries
-    "IDENTITY_EXPLAINED": "Hey {first_name}, this is {bot_name} with {partner_name}'s acquisition team at Peak Investments! He asked me to reach out regarding {address}. Are you still working with the sellers on this one?",
+    "IDENTITY_EXPLAINED": "Hey {first_name}, Brooke here. Reaching out for John regarding {address}. Are you still working with the sellers on this one?",
+    "CURIOSITY_HOOK_OPENER": "Its Brooke. Looking for fixer projects in {city}, already saw everything on mls. Got anything coming up?",
     
-    # Underdog Model Follow-up Sequence Templates
-    "FOLLOWUP_1": "Hey {first_name}, just following up on {address}. Did you guys end up taking an offer or is it still available? Still actively buying in {city}.",
-    "FOLLOWUP_2": "Hi {first_name}, circling back one more time regarding {address}. If anything falls through or you have another off-market fixer coming up in {county}, let me know! Happy to pay full commission."
+    # Follow-up Sequence Templates
+    "FOLLOWUP_1": "Hey {first_name}, following up on {address}. Still available or did you guys take an offer? Still buying in {city}.",
+    "FOLLOWUP_2": "Hi {first_name}, checking back on {address}. If anything falls through or you get another fixer in {county} let me know, happy to have you rep us."
 }
 
 
@@ -169,9 +166,9 @@ STANDARD_TRAINING_SCENARIOS = [
         "title": "1. Inbound Property Pitch",
         "category": "Initial Contact",
         "description": "When an agent texts a property address or initial pitch.",
-        "sample_inbound": "Hey Johnathan, I have a property at 123 Main St in Melbourne.",
-        "default_suggestion": "Amazing, what can you share with me about this one?",
-        "default_script": "Amazing, what can you share with me about this one?"
+        "sample_inbound": "Hey, I have a property at 123 Main St in Melbourne.",
+        "default_suggestion": "Got it, what kind of shape is it in? Needs a full gut or just roof, ac etc.. Also how much are they hoping to get for it?",
+        "default_script": "Got it, what kind of shape is it in? Needs a full gut or just roof, ac etc.. Also how much are they hoping to get for it?"
     },
     {
         "node": "OFF_MARKET_CONDITION",
@@ -179,8 +176,8 @@ STANDARD_TRAINING_SCENARIOS = [
         "category": "Condition Vetting",
         "description": "When an off-market deal is pitched, asking for specific mechanical & cosmetic repair scope.",
         "sample_inbound": "Hey Johnathan, I have an off-market 3/2 fixer at 789 Ocean Breeze Ave in Melbourne, seller asking $180k cash.",
-        "default_suggestion": "What can you tell me about the condition? What kind of shape are the roof, AC, and interior in?",
-        "default_script": "What can you tell me about the condition? What kind of shape are the roof, AC, and interior in?"
+        "default_suggestion": "Got it, what kind of shape is it in? Needs a full gut or just roof, ac etc..",
+        "default_script": "Got it, what kind of shape is it in? Needs a full gut or just roof, ac etc.."
     },
     {
         "node": "OFF_MARKET_PHOTOS",
@@ -188,8 +185,8 @@ STANDARD_TRAINING_SCENARIOS = [
         "category": "Property Access",
         "description": "After condition is described, asking for photo link, walkthrough video, or lockbox code.",
         "sample_inbound": "Roof is about 12 years old, AC is working fine. Needs full kitchen and bathroom update, cosmetic rehab throughout.",
-        "default_suggestion": "Perfect, do you have any photos, a walkthrough link, or lockbox code by chance?",
-        "default_script": "Perfect, do you have any photos, a walkthrough link, or lockbox code by chance?"
+        "default_suggestion": "Do you have any photos, walkthrough link or lockbox code?",
+        "default_script": "Do you have any photos, walkthrough link or lockbox code?"
     },
     {
         "node": "OFF_MARKET_PRICE",
@@ -197,8 +194,8 @@ STANDARD_TRAINING_SCENARIOS = [
         "category": "Pricing & Valuation",
         "description": "When photos are shared but asking price was not disclosed yet.",
         "sample_inbound": "Here is the drive link with 25 photos: drive.google.com/test123",
-        "default_suggestion": "Thank you for that. What are the sellers looking to get for it?",
-        "default_script": "Thank you for that. What are the sellers looking to get for it?"
+        "default_suggestion": "Got it. How much are they hoping to get for it?",
+        "default_script": "Got it. How much are they hoping to get for it?"
     },
     {
         "node": "OFF_MARKET_GOLD_TIMELINE",
@@ -206,8 +203,8 @@ STANDARD_TRAINING_SCENARIOS = [
         "category": "Seller Motivation",
         "description": "When asking price is <= 80% Zestimate (THE GOLD), asking closing & decision timeframe.",
         "sample_inbound": "Photos are attached, asking $180k cash.",
-        "default_suggestion": "Great, thank you for sharing this with me. How soon are the sellers looking to make a decision?",
-        "default_script": "Great, thank you for sharing this with me. How soon are the sellers looking to make a decision?"
+        "default_suggestion": "How soon are the sellers looking to make a decision?",
+        "default_script": "How soon are the sellers looking to make a decision?"
     },
     {
         "node": "OFF_MARKET_UPDATED_CREATIVE",
@@ -215,26 +212,26 @@ STANDARD_TRAINING_SCENARIOS = [
         "category": "Creative Financing",
         "description": "When property is turnkey or seller asking full retail price, pivoting to creative financing (seller finance / sub-to).",
         "sample_inbound": "It is in pristine move-in condition, sellers want $410,000 cash firm.",
-        "default_suggestion": "Amazing. Well the house sounds incredible. For this one, the only way I can pay their retail price would have to be on creative terms. Are they open to that discussion?",
-        "default_script": "Amazing. Well the house sounds incredible. For this one, the only way I can pay their retail price would have to be on creative terms. Are they open to that discussion?"
+        "default_suggestion": "Makes sense. For cleaner houses we can pay near retail on creative terms, would they be open to that?",
+        "default_script": "Makes sense. For cleaner houses we can pay near retail on creative terms, would they be open to that?"
     },
     {
         "node": "MATT_APPOINTMENT_REQUEST",
         "title": "7. Underwriting Partner Handoff",
         "category": "Appointment Booking",
-        "description": "Introducing underwriting partner John for a 5-minute evaluation call.",
-        "sample_inbound": "Seller wants to close within the next 2-3 weeks, needs cash fast.",
-        "default_suggestion": "Great. I will go ahead and set you up with my partner John who does all of our deal evaluations and see if we can get you a competitive offer. Would later today or tomorrow morning work better for a quick 5-minute call?",
-        "default_script": "Great. I will go ahead and set you up with my partner John who does all of our deal evaluations and see if we can get you a competitive offer. Would later today or tomorrow morning work better for a quick 5-minute call?"
+        "description": "Low-pressure handoff to partner John without forcing a phone call.",
+        "sample_inbound": "Roof is shot, kitchen gutted, seller wants $140k cash to close this month.",
+        "default_suggestion": "Ill send this over to my partner john to pencil it out and put an offer together if the numbers make sense. Thank you",
+        "default_script": "Ill send this over to my partner john to pencil it out and put an offer together if the numbers make sense. Thank you"
     },
     {
         "node": "APPOINTMENT_CONFIRMED",
         "title": "8. Confirming Call Appointment",
         "category": "Appointment Booking",
-        "description": "When agent gives their availability time for the call.",
-        "sample_inbound": "Tomorrow at 2pm works great for us.",
-        "default_suggestion": "Sounds great! I have scheduled John to call you tomorrow at 2pm. We look forward to connecting and seeing if we can make a deal work together.",
-        "default_script": "Sounds great! I have scheduled John to call you tomorrow at 2pm. We look forward to connecting and seeing if we can make a deal work together."
+        "description": "When agent confirms availability or handoff.",
+        "sample_inbound": "Sounds good, looking forward to hearing from him.",
+        "default_suggestion": "Sounds good, thanks. John will reach out to you.",
+        "default_script": "Sounds good, thanks. John will reach out to you."
     },
     {
         "node": "TIER_2_NURTURE_ASK",
@@ -242,8 +239,8 @@ STANDARD_TRAINING_SCENARIOS = [
         "category": "Nurture Lead",
         "description": "When seller declines creative terms or cash discount, pivoting to ask for upcoming pocket deals.",
         "sample_inbound": "No, they will not do creative financing. Cash only.",
-        "default_suggestion": "Perfect, I completely understand. We buy all types of properties in all kinds of situations. Do you know of anyone that may have a fixer upper coming soon?",
-        "default_script": "Perfect, I completely understand. We buy all types of properties in all kinds of situations. Do you know of anyone that may have a fixer upper coming soon?"
+        "default_suggestion": "No worries, mind if I check back down the road or keep me in mind if anything pops up. Thanks.",
+        "default_script": "No worries, mind if I check back down the road or keep me in mind if anything pops up. Thanks."
     },
     {
         "agent_desk": "BROOKE",
@@ -252,8 +249,18 @@ STANDARD_TRAINING_SCENARIOS = [
         "category": "Identity & Tone",
         "description": "When an agent asks who is texting or what company you are with, introducing the assistant and partner.",
         "sample_inbound": "Who is this? What company are you with?",
-        "default_suggestion": "Hey Candace, Brooke here! Reaching out regarding 123 Main St for John. Are you still working with the sellers on this one?",
-        "default_script": "Hey Candace, Brooke here! Reaching out regarding 123 Main St for John. Are you still working with the sellers on this one?"
+        "default_suggestion": "Hey Candace, its Brooke with 407Flips. We flip houses and looking for on or off market properties that need work.",
+        "default_script": "Hey Candace, its Brooke with 407Flips. We flip houses and looking for on or off market properties that need work."
+    },
+    {
+        "agent_desk": "BROOKE",
+        "node": "AGENT_ASKS_BUY_BOX",
+        "title": "11. Agent Asks What You Are Looking For",
+        "category": "Buy Box",
+        "description": "When an agent asks if you are looking for something specific or what you want.",
+        "sample_inbound": "Hi, I am able to help. Are you looking at something specific or just information?",
+        "default_suggestion": "Looking for on or off market properties that need work, we flip houses. Got anything in Orlando or nearby?",
+        "default_script": "Looking for on or off market properties that need work, we flip houses. Got anything in Orlando or nearby?"
     },
     # --- Lauren's Redfin Trojan Horse Scenarios ---
     {
@@ -271,10 +278,10 @@ STANDARD_TRAINING_SCENARIOS = [
         "node": "LAUREN_ASK_REPAIR_SCOPE",
         "title": "2. Repair Scope Extraction (Major Mechanicals)",
         "category": "Trojan Horse Step 2",
-        "description": "When agent confirms negotiability, asking about the major mechanicals (roof, AC, plumbing, electrical).",
+        "description": "When agent confirms negotiability, asking about condition in user's natural style.",
         "sample_inbound": "Yes the sellers are very negotiable, they just want it sold this month.",
-        "default_suggestion": "Awesome, thanks for getting back to me Sarah. In your opinion, what shape are the major mechanicals in (roof, AC, plumbing, electrical), and what kind of rehab do you think it needs?",
-        "default_script": "Awesome, thanks for getting back to me Sarah. In your opinion, what shape are the major mechanicals in (roof, AC, plumbing, electrical), and what kind of rehab do you think it needs?"
+        "default_suggestion": "Got it Sarah. What kind of shape is it in? Needs a full gut or just roof, ac etc..",
+        "default_script": "Got it Sarah. What kind of shape is it in? Needs a full gut or just roof, ac etc.."
     },
     {
         "agent_desk": "LAUREN",
@@ -344,8 +351,8 @@ STANDARD_TRAINING_SCENARIOS = [
         "category": "Land Step 1",
         "description": "Reaching out on an on-market vacant residential lot presenting a direct cash offer with a 21-day close.",
         "sample_inbound": "[New Infill Lot Scraped: 1420 W Jackson St, Orlando, FL. 0.18 acre, list price $115,000, 72 DOM.]",
-        "default_suggestion": "Hi David, my name is Lana. I'm interested in your listing on W Jackson St. I reviewed the numbers — I'll be at $69,000 cash with a 21-day close. If this is something your client is interested in, let me know and I can get a contract sent over.",
-        "default_script": "Hi David, my name is Lana. I'm interested in your listing on W Jackson St. I reviewed the numbers — I'll be at $69,000 cash with a 21-day close. If this is something your client is interested in, let me know and I can get a contract sent over."
+        "default_suggestion": "Hi David, this is Lana. I'm interested in your listing on W Jackson St and I've run the numbers. I can be at $69,000 cash with a 21 day close, and if your client's interested I'll get a contract over.",
+        "default_script": "Hi David, this is Lana. I'm interested in your listing on W Jackson St and I've run the numbers. I can be at $69,000 cash with a 21 day close, and if your client's interested I'll get a contract over."
     },
     {
         "agent_desk": "LANA",
@@ -354,8 +361,8 @@ STANDARD_TRAINING_SCENARIOS = [
         "category": "Land Follow-Up",
         "description": "Checking back in before the weekend on whether the client would reconsider the initial cash offer.",
         "sample_inbound": "[Prior touch made Monday at $69,000 with no reply by Friday morning]",
-        "default_suggestion": "Hi David, is W Jackson St still available? Would your client reconsider my offer of $69,000?",
-        "default_script": "Hi David, is W Jackson St still available? Would your client reconsider my offer of $69,000?"
+        "default_suggestion": "Hi David, is W Jackson St still available? Would your client take another look at $69,000?",
+        "default_script": "Hi David, is W Jackson St still available? Would your client take another look at $69,000?"
     },
     {
         "agent_desk": "LANA",
@@ -364,8 +371,8 @@ STANDARD_TRAINING_SCENARIOS = [
         "category": "Land Negotiation",
         "description": "Stepping up in a $2k-$3k increment to bridge the gap when the listing agent counters.",
         "sample_inbound": "Seller won't do $69k. Can your buyer come up to $75k?",
-        "default_suggestion": "I reviewed this with my client. We have a little room to bridge the gap and can come up to $72,000 cash with the same 21-day close. Would that get this across the finish line for your seller?",
-        "default_script": "I reviewed this with my client. We have a little room to bridge the gap and can come up to $72,000 cash with the same 21-day close. Would that get this across the finish line for your seller?"
+        "default_suggestion": "I talked it over with my client and we have a little room to bridge the gap. We can come up to $72,000 cash with the same 21 day close. Would that get it across the finish line for your seller?",
+        "default_script": "I talked it over with my client and we have a little room to bridge the gap. We can come up to $72,000 cash with the same 21 day close. Would that get it across the finish line for your seller?"
     },
     {
         "agent_desk": "LANA",
@@ -374,8 +381,8 @@ STANDARD_TRAINING_SCENARIOS = [
         "category": "Land Objections",
         "description": "When listing agent states price is firm, holding firm with builder discipline and a 5-day expiration.",
         "sample_inbound": "The sellers are firm on $115,000. They are not taking discounts.",
-        "default_suggestion": "I respect where your seller wants to be. My client is an active infill builder, so our numbers are tied directly to current build costs and back end resale comps. We are ready to move quickly with zero financing contingencies at $69,000 cash with a 21-day close. This offer is valid for 5 business days.",
-        "default_script": "I respect where your seller wants to be. My client is an active infill builder, so our numbers are tied directly to current build costs and back end resale comps. We are ready to move quickly with zero financing contingencies at $69,000 cash with a 21-day close. This offer is valid for 5 business days."
+        "default_suggestion": "I respect where your seller wants to be. My client is an active infill builder, so our numbers follow current build costs and resale comps. We can move fast at $69,000 cash with no financing contingencies, and the offer is good for 5 business days.",
+        "default_script": "I respect where your seller wants to be. My client is an active infill builder, so our numbers follow current build costs and resale comps. We can move fast at $69,000 cash with no financing contingencies, and the offer is good for 5 business days."
     },
     {
         "agent_desk": "LANA",
@@ -384,8 +391,8 @@ STANDARD_TRAINING_SCENARIOS = [
         "category": "Land Math Drop",
         "description": "When agent asks why the offer is low, delivering the full residual build-cost math breakdown.",
         "sample_inbound": "Why is your offer so low? That is 40 percent below list price.",
-        "default_suggestion": "Running your numbers through our infill builder calculator: finished new construction in this pocket sells around $460,000. At current structure costs of $165 per sqft for a 2,000 sqft build ($330,000), plus our client's standard 18 percent builder margin and holding fees, that puts our maximum land basis right at $69,000 cash. We opened at $69,000 with a 21-day cash close. Would it make sense to send over our contract or full LOI?",
-        "default_script": "Running your numbers through our infill builder calculator: finished new construction in this pocket sells around $460,000. At current structure costs of $165 per sqft for a 2,000 sqft build ($330,000), plus our client's standard 18 percent builder margin and holding fees, that puts our maximum land basis right at $69,000 cash. We opened at $69,000 with a 21-day cash close. Would it make sense to send over our contract or full LOI?"
+        "default_suggestion": "Here's how we got there. Finished homes here sell around $460,000, and a 2,000 sqft build at $165 per sqft runs $330,000. After 18 percent builder margin and holding costs, our max land basis is $69,000 cash, and we opened at $69,000. Would it help if I sent the full offer?",
+        "default_script": "Here's how we got there. Finished homes here sell around $460,000, and a 2,000 sqft build at $165 per sqft runs $330,000. After 18 percent builder margin and holding costs, our max land basis is $69,000 cash, and we opened at $69,000. Would it help if I sent the full offer?"
     },
     {
         "agent_desk": "LANA",
@@ -394,8 +401,8 @@ STANDARD_TRAINING_SCENARIOS = [
         "category": "Builder Credibility",
         "description": "When agent questions if the buyer is real, providing local builder credentials and verified POF.",
         "sample_inbound": "Is your client a real builder or are you wholesalers trying to tie up the land?",
-        "default_suggestion": "Yes, absolutely. My client is a local residential builder actively pouring foundations and completing spec single family homes in the area. We have verified cash proof of funds and close on vacant lots with zero lender red tape. Happy to send our written contract or LOI to you by text or email.",
-        "default_script": "Yes, absolutely. My client is a local residential builder actively pouring foundations and completing spec single family homes in the area. We have verified cash proof of funds and close on vacant lots with zero lender red tape. Happy to send our written contract or LOI to you by text or email."
+        "default_suggestion": "Yes, absolutely. My client is a local residential builder actively pouring foundations and finishing spec single family homes nearby, with verified cash proof of funds and no lender red tape. I'm happy to send a contract or written offer by text or email.",
+        "default_script": "Yes, absolutely. My client is a local residential builder actively pouring foundations and finishing spec single family homes nearby, with verified cash proof of funds and no lender red tape. I'm happy to send a contract or written offer by text or email."
     },
     {
         "agent_desk": "LANA",
@@ -404,8 +411,8 @@ STANDARD_TRAINING_SCENARIOS = [
         "category": "LOI Delivery",
         "description": "When agent asks for the written LOI or contract, offering 1-click delivery by text or email.",
         "sample_inbound": "Send the formal LOI over so I can show the seller.",
-        "default_suggestion": "Awesome, would you prefer the formal written LOI sent over via text here, or directly to your email?",
-        "default_script": "Awesome, would you prefer the formal written LOI sent over via text here, or directly to your email?"
+        "default_suggestion": "Sounds good. Would you rather get the offer here by text or in your email?",
+        "default_script": "Sounds good. Would you rather get the offer here by text or in your email?"
     },
     {
         "agent_desk": "LANA",
@@ -414,8 +421,8 @@ STANDARD_TRAINING_SCENARIOS = [
         "category": "Package Consolidation",
         "description": "Consolidating multiple listings from the same listing agent into a single combined offer package.",
         "sample_inbound": "[Agent David has 2 active infill lots: 1420 W Jackson St ($69k) and 1428 W Jackson St ($69k)]",
-        "default_suggestion": "Hi David, my name is Lana. I'm interested in your listings on W Jackson St. I reviewed the numbers — I'll be at $138,000 cash with a 21-day close for the package. If this is something your clients are open to, let me know and I can get contracts sent over.",
-        "default_script": "Hi David, my name is Lana. I'm interested in your listings on W Jackson St. I reviewed the numbers — I'll be at $138,000 cash with a 21-day close for the package. If this is something your clients are open to, let me know and I can get contracts sent over."
+        "default_suggestion": "Hi David, this is Lana. I'm interested in your listings on W Jackson St and I've run the numbers. I can be at $138,000 cash with a 21 day close for the package, and if your clients are open I'll get contracts over.",
+        "default_script": "Hi David, this is Lana. I'm interested in your listings on W Jackson St and I've run the numbers. I can be at $138,000 cash with a 21 day close for the package, and if your clients are open I'll get contracts over."
     }
 ]
 
@@ -481,8 +488,8 @@ def polish_reply_with_gemini(node: str, template_reply: str, agent: Dict[str, An
     """
     settings = load_bot_settings()
     api_key = (settings.get("gemini_api_key") or os.environ.get("GEMINI_API_KEY") or "").strip()
-    if not api_key or not settings.get("use_gemini_enhancer", True):
-        return template_reply
+    if not api_key or not api_key.startswith("AIzaSy") or not settings.get("use_gemini_enhancer", True):
+        return sanitize_sms_no_hyphens(template_reply)
 
     if node in COLD_OPENER_NODES:
         return sanitize_sms_no_hyphens(template_reply)
@@ -520,7 +527,7 @@ def polish_reply_with_gemini(node: str, template_reply: str, agent: Dict[str, An
             f"FLOWCHART OBJECTIVE FOR THIS NODE ({node}):\n"
             f"\"{template_reply}\"\n\n"
             f"CRITICAL RULES:\n"
-            f"1. STRICT ZERO HYPHENS RULE: NEVER EVER use hyphens or dashes between words anywhere in your response. (For example write 'top of market', 'as is', '14 day close', '9 percent', '15 percent', 'full market value', '2026 HGTV full retail'). Do not use dashes or hyphens.\n"
+            f"1. STRICT ZERO HYPHENS & ZERO UNDERLINES RULE: Real people texting use natural commas, periods, or spaces. Absolutely NEVER use em-dashes (—), en-dashes (–), hyphens (-), or underscores (_). (For example write 'top of market', 'as is', '14 day close', '9 percent', '15 percent', 'full market value', '2026 HGTV full retail'). Never format addresses with road suffixes (Blvd, St, Ave, Rd, Dr, Way, etc.) that cause mobile phones to auto-link or underline them (use '123 Sandbox', NOT '123 Sandbox Blvd').\n"
             f"2. BANNED FILLER & GRATITUDE (STRICT): NEVER say 'Happy Friday', 'Hope your week is going great', 'Hope this text finds you well', 'Hope you are well', 'Awesome thanks for thinking of us', or 'Thank you for reaching out'. Do NOT start texts with syrupy customer service gratitude.\n"
             f"3. Keep it natural, human, casual, and grounded (1 to 2 sentences max). Real buyers text casually on phone.\n"
             f"4. FLATTERY & TONE: Never use fake or gushing flattery like 'love that pocket of Orlando'. Keep comments subtle, authentic, and grounded in property reality.\n"
@@ -530,18 +537,16 @@ def polish_reply_with_gemini(node: str, template_reply: str, agent: Dict[str, An
         )
     else:
         system_prompt = (
-            f"You are {bot_name}, an active acquisitions coordinator working with {partner_name}.\n"
-            f"You are texting via cellular SMS with a Florida real estate listing agent.\n"
-            f"Underwriting evaluation partner: {partner_name}.\n"
-            f"Main office phone for calls: {office_phone}.\n"
+            f"You are {bot_name}, an acquisitions scout texting via cellular SMS with a Florida real estate listing agent.\n"
+            f"PERSONA & MISSION: You are {bot_name}. Your sole mission is lightweight intake to get condition and price on fixer/pocket properties. Do not mention agent names on reply texts (agent name was already greeted in initial outreach). Absolutely NEVER say 'keep both sides' or pitch commissions (John discusses that on phone calls). Absolutely NEVER volunteer 'we can close in 14 days' unless the agent specifically asks about timeline/closing speed. Always write 'mls' in lowercase (never 'MLS'). Vary reasons between 'already saw everything on mls' and 'mls is slim'. When addresses or deal details are shared, hand off cleanly: '{partner_name} will pencil it out and reach back out if the numbers make sense.'\n"
             f"FLOWCHART OBJECTIVE FOR THIS NODE ({node}):\n"
             f"\"{template_reply}\"\n\n"
             f"CRITICAL RULES:\n"
-            f"1. STRICT ZERO HYPHENS RULE: NEVER EVER use hyphens or dashes between words anywhere in your response. (Write 'off market', 'as is', 'pre MLS', '10 day close').\n"
+            f"1. STRICT ZERO HYPHENS & ZERO UNDERLINES RULE: Real people texting use natural commas, periods, or spaces. Absolutely NEVER use em-dashes (—), en-dashes (–), hyphens (-), or underscores (_). (Write 'off market', 'as is', 'pre mls', '14 day close'). Always write mls in lowercase. Never format addresses with road suffixes (Blvd, St, Ave, Rd, Dr, Way, etc.) that cause mobile phones to auto-link or underline them (use '123 Sandbox', NOT '123 Sandbox Blvd').\n"
             f"2. BANNED FILLER & GRATITUDE (STRICT): NEVER say 'Happy Friday', 'Hope your week is going great', 'Hope this text finds you well', 'Hope you are well', 'Awesome thanks for thinking of us', or 'Thank you for reaching out'. Do NOT start texts with syrupy customer service gratitude.\n"
-            f"3. Keep it short, natural, direct, and human (1 to 2 sentences max, under 160 characters when possible). Text like a busy acquisitions investor typing on an iPhone with thumbs.\n"
-            f"4. IDENTITY: Introduce yourself as '{bot_name} here' or 'its {bot_name}'. DO NOT say 'with 407 Flips' in initial outreach.\n"
-            f"5. Strictly achieve the current step's objective: inquire on condition, ask for photo link or access, ask timeline, or schedule quick call with {partner_name}.\n"
+            f"3. Keep it short, natural, direct, and human (1 to 2 sentences max, under 160 characters when possible). Text like a busy acquisitions scout typing on an iPhone with thumbs.\n"
+            f"4. IDENTITY: Introduce yourself as '{bot_name} here' or 'its {bot_name}'. If asked who you are reaching out for, say reaching out for {partner_name}. DO NOT say 'with 407 Flips' in initial outreach.\n"
+            f"5. ZERO DASHES: Strictly no hyphens, em-dashes, or en-dashes. Keep texts short, punchy, and casual (1 to 2 short sentences). Brooke is strictly doing information intake to get condition and price. NEVER force a phone call or pin down meeting times. End cleanly with having {partner_name} pencil it out and reach back out if the numbers make sense.\n"
             f"6. Output ONLY the raw SMS text. No quotation marks, no greetings like 'Dear', no markdown."
         )
 
@@ -569,19 +574,20 @@ def polish_reply_with_gemini(node: str, template_reply: str, agent: Dict[str, An
                 "temperature": 0.3
             }
         }
-        res = requests.post(url, json=payload, headers={"Content-Type": "application/json"}, timeout=25)
+        res = requests.post(url, json=payload, headers={"Content-Type": "application/json"}, timeout=4)
         if res.status_code == 200:
             data = res.json()
             cand = data.get("candidates", [{}])[0].get("content", {}).get("parts", [{}])[0].get("text", "").strip()
             cand = cand.strip('"\n\r ')
             if cand.lower().startswith("johnathan:"):
                 cand = cand[10:].strip()
+            cand = sanitize_sms_no_hyphens(cand)
             if len(cand) >= 12:
                 return cand
     except Exception:
         pass
 
-    return template_reply
+    return sanitize_sms_no_hyphens(template_reply)
 
 
 # --- Helper Parsing Utilities ---
@@ -755,7 +761,11 @@ class BotEngine:
             "nothing right now", "not right now", "nothing at this time", "nothing at the moment",
             "not at this time", "not at the moment", "maybe in the future", "maybe later",
             "will keep an eye out", "ill let you know if something comes up", "will let you know",
-            "will reach out if anything pops up", "don't have anything right now", "dont have anything right now"
+            "will reach out if anything pops up", "don't have anything right now", "dont have anything right now",
+            "don't have any properties", "dont have any properties", "dont have anything", "don't have anything",
+            "nothing coming up", "nothing upcoming", "no pocket listings", "no off market", "investor list",
+            "buyer list", "buyers list", "no fixers", "no upcoming", "dont do pocket", "don't do pocket",
+            "dont have pocket", "don't have pocket", "not at present", "none right now", "none at this time"
         ]
         if any(p in clean_msg for p in SOFT_NO_PATTERNS):
             from datetime import timedelta
@@ -835,11 +845,12 @@ class BotEngine:
         ]
         if any(k in clean_msg for k in IDENTITY_KEYWORDS):
             agent_first = agent.get("first_name") or (agent.get("full_name", "").split()[0] if agent.get("full_name") else "there")
-            bot_name = settings.get("bot_name", "Emma")
+            bot_name = settings.get("bot_name", "Brooke")
+            partner_name = settings.get("partner_name", "John")
             primary_addr = state_updates.get("address") or (agent.get("listings") or [{}])[0].get("address") or "your listing"
             state_updates["current_node"] = "IDENTITY_EXPLAINED"
-            base_reply = f"Hey {agent_first}, {bot_name} here! Reaching out regarding {primary_addr} for {partner_name}. Are you still working with the sellers on this one?"
-            reason = f"Agent asked for identity verification. {bot_name} introduced herself and {partner_name} and refocused on {primary_addr}."
+            base_reply = f"Hey {agent_first}, {bot_name} here. Reaching out for {partner_name} regarding {primary_addr}. Are you still working with the sellers on this one?"
+            reason = f"Agent asked for identity verification. {bot_name} clarified reaching out for {partner_name}."
             
             reply = polish_reply_with_gemini("IDENTITY_EXPLAINED", base_reply, agent, message)
             state_updates["suggested_reply"] = reply
@@ -850,6 +861,42 @@ class BotEngine:
                 "action": "AUTO_SEND" if settings.get("mode") == "autopilot" else "SUGGEST",
                 "reply_text": reply,
                 "node": "IDENTITY_EXPLAINED",
+                "tier_update": "🔥 Tier 1: In Conversation",
+                "stage_update": "Warm / In Discussion",
+                "state_updates": state_updates
+            }
+
+        # 1c2. CURIOSITY HOOK RESPONSE / BUYER CRITERIA INQUIRY ("What are you looking for?", "Yes, what do you need?")
+        BUYER_CRITERIA_KEYWORDS = [
+            "what are you looking for", "what kind of house", "what kind of property",
+            "what type of house", "what type of property", "what area", "what price",
+            "price range", "what is your criteria", "what are your criteria",
+            "how can i help", "tell me what you're looking for", "tell me what youre looking for",
+            "send me what you want", "send me your criteria", "what do you need",
+            "what are you looking to buy", "looking to buy", "are you pre approved",
+            "are you preapproved", "cash or finance", "can help you buy", "help you buy",
+            "yes what are you looking for", "yes i can help", "i can help", "yes i can",
+            "what are you looking to get", "what's your budget", "whats your budget"
+        ]
+        if any(k in clean_msg for k in BUYER_CRITERIA_KEYWORDS):
+            agent_first = agent.get("first_name") or (agent.get("full_name", "").split()[0] if agent.get("full_name") else "there")
+            city = agent.get("primary_city") or agent.get("county") or "the area"
+            bot_name = settings.get("bot_name", "Brooke")
+            state_updates["current_node"] = "CURIOSITY_HOOK_OPENER"
+            mls_reason = random.choice(["already saw everything on mls", "mls is slim"])
+            q = random.choice(["Got anything coming up?", "Do you have any pocket listings?"])
+            base_reply = f"Its {bot_name}. Looking for fixer projects in {city}, {mls_reason}. {q}"
+            reason = f"Agent asked for criteria. Deployed Step 2 fixer opener for {bot_name}."
+
+            reply = polish_reply_with_gemini("CURIOSITY_HOOK_OPENER", base_reply, agent, message)
+            state_updates["suggested_reply"] = reply
+            state_updates["suggested_reply_node"] = "CURIOSITY_HOOK_OPENER"
+            state_updates["suggested_reply_reason"] = reason
+
+            return {
+                "action": "AUTO_SEND" if settings.get("mode") == "autopilot" else "SUGGEST",
+                "reply_text": reply,
+                "node": "CURIOSITY_HOOK_OPENER",
                 "tier_update": "🔥 Tier 1: In Conversation",
                 "stage_update": "Warm / In Discussion",
                 "state_updates": state_updates
@@ -866,8 +913,8 @@ class BotEngine:
             bot_name = settings.get("bot_name", "Brooke")
             primary_addr = state_updates.get("address") or (agent.get("listings") or [{}])[0].get("address") or "your listing"
             state_updates["current_node"] = "UNREPRESENTED_CONFIRMED"
-            base_reply = f"No, we are direct cash buyers {agent_first}. We are unrepresented, so you can write up the offer for us if the numbers work. Are the sellers flexible on price for a quick close?"
-            reason = f"Agent asked about representation status. {bot_name} clarified direct unrepresented cash buyer with double commission incentive."
+            base_reply = "No, we are unrepresented, so you can write up the offer for us if the numbers make sense. Are the sellers flexible on price?"
+            reason = "Agent asked about representation status. Clarified direct unrepresented buyer."
             
             reply = polish_reply_with_gemini("UNREPRESENTED_CONFIRMED", base_reply, agent, message)
             state_updates["suggested_reply"] = reply
@@ -878,6 +925,79 @@ class BotEngine:
                 "action": "AUTO_SEND" if settings.get("mode") == "autopilot" else "SUGGEST",
                 "reply_text": reply,
                 "node": "UNREPRESENTED_CONFIRMED",
+                "tier_update": "🔥 Tier 1: In Conversation",
+                "stage_update": "Warm / In Discussion",
+                "state_updates": state_updates
+            }
+
+        # 1d2. CLOSING TIMELINE / SPEED INQUIRY ("How fast can you close?", "When can you close?")
+        TIMELINE_INQUIRY_KEYWORDS = [
+            "how fast can you close", "how fast", "how quickly can you close", "how quickly", 
+            "when can you close", "closing timeline", "what is your timeline", "close date",
+            "how many days to close", "how many days do you need"
+        ]
+        if any(k in clean_msg for k in TIMELINE_INQUIRY_KEYWORDS):
+            state_updates["current_node"] = "TIMELINE_CONFIRMED"
+            base_reply = "We can close in 14 days."
+            reason = "Agent asked about closing speed. Confirmed 14 day close."
+            reply = polish_reply_with_gemini("TIMELINE_CONFIRMED", base_reply, agent, message)
+            state_updates["suggested_reply"] = reply
+            state_updates["suggested_reply_node"] = "TIMELINE_CONFIRMED"
+            state_updates["suggested_reply_reason"] = reason
+
+            return {
+                "action": "AUTO_SEND" if settings.get("mode") == "autopilot" else "SUGGEST",
+                "reply_text": reply,
+                "node": "TIMELINE_CONFIRMED",
+                "tier_update": "🔥 Tier 1: In Conversation",
+                "stage_update": "Warm / In Discussion",
+                "state_updates": state_updates
+            }
+
+        # 1e. MLS ONLY RESPONSE ("They all go to MLS", "Everything goes to MLS")
+        MLS_ONLY_KEYWORDS = [
+            "mls", "multiple listing", "list it on mls", "goes to mls",
+            "all go to mls", "straight to mls", "on the mls", "put it on mls"
+        ]
+        if any(k in clean_msg for k in MLS_ONLY_KEYWORDS):
+            state_updates["current_node"] = "MLS_ONLY_ACKNOWLEDGED"
+            base_reply = "Got it, if you ever want a quick cash offer right before you list one let me know. Thanks."
+            reason = "Agent only lists on MLS. Positioned for 24-hour pre-live preview and cash offer."
+            reply = polish_reply_with_gemini(state_updates["current_node"], base_reply, agent, message)
+            state_updates["suggested_reply"] = reply
+            state_updates["suggested_reply_node"] = "MLS_ONLY_ACKNOWLEDGED"
+            state_updates["suggested_reply_reason"] = reason
+
+            return {
+                "action": "AUTO_SEND" if settings.get("mode") == "autopilot" else "SUGGEST",
+                "reply_text": reply,
+                "node": "MLS_ONLY_ACKNOWLEDGED",
+                "tier_update": "🌱 Tier 2: Pocket Lead Nurture",
+                "stage_update": "30-Day Check-in",
+                "state_updates": state_updates
+            }
+
+        # 1f. AFFIRMATIVE RESPONSE DETECTION ("Yes", "I have one", "Yeah", "Got one")
+        extracted_addr_preview = extract_address_candidate(message)
+        AFFIRMATIVE_KEYWORDS = [
+            "yes", "yeah", "yep", "sure", "i do", "i have one", "got one", "have one",
+            "we have one", "might have one", "have a pocket", "got a pocket",
+            "have an off market", "got an off market", "coming soon", "coming up"
+        ]
+        if not extracted_addr_preview and any(re.search(rf'\b{re.escape(k)}\b', clean_msg) for k in AFFIRMATIVE_KEYWORDS):
+            state_updates["current_node"] = "AWAITING_ADDRESS"
+            partner_name = settings.get("partner_name", "John")
+            base_reply = f"Whats the address? Happy to have {partner_name} pencil it out."
+            reason = "Agent confirmed upcoming/pocket deal without address. Inquiring on address or neighborhood."
+            reply = polish_reply_with_gemini(state_updates["current_node"], base_reply, agent, message)
+            state_updates["suggested_reply"] = reply
+            state_updates["suggested_reply_node"] = "AWAITING_ADDRESS"
+            state_updates["suggested_reply_reason"] = reason
+
+            return {
+                "action": "AUTO_SEND" if settings.get("mode") == "autopilot" else "SUGGEST",
+                "reply_text": reply,
+                "node": "AWAITING_ADDRESS",
                 "tier_update": "🔥 Tier 1: In Conversation",
                 "stage_update": "Warm / In Discussion",
                 "state_updates": state_updates
@@ -933,7 +1053,7 @@ class BotEngine:
                 if not has_detailed_condition:
                     # Step 1 of Off-market: Must vet condition (roof, AC, interior rehab scope)!
                     state_updates["current_node"] = "OFF_MARKET_CONDITION"
-                    base_reply = f"Hey, thanks for thinking of us on {extracted_addr}! What can you tell me about the condition? What kind of shape are the roof, A/C, and interior in?"
+                    base_reply = f"Got it, what kind of shape is {extracted_addr} in? Needs a full gut or just roof, ac etc.."
                     reason = f"Off-market deal received ({extracted_addr}). Vetting condition details (roof, A/C, and interior rehab)."
                 elif not has_photos:
                     # Step 2: Condition is known, ask for photos/lockbox
@@ -1147,7 +1267,7 @@ class BotEngine:
             state_updates["decision_timeline"] = message
             state_updates["current_node"] = "MATT_APPOINTMENT_REQUEST"
             base_reply = SCRIPTS["OFF_MARKET_GOLD_SET_APPT"].format(partner_name=partner_name)
-            reason = f"Timeline acknowledged. Flowchart Action: Set 5-minute call with evaluation partner {partner_name}."
+            reason = f"Timeline acknowledged. Flowchart Action: Closing Brooke intake with clean {partner_name} handoff."
 
             reply = polish_reply_with_gemini(state_updates["current_node"], base_reply, agent, message)
             state_updates["suggested_reply"] = reply
@@ -1351,7 +1471,7 @@ class BotEngine:
             }
 
         # Default Catch-all Handler
-        base_reply = f"Thanks for the details! Let's get my partner {partner_name} on the phone for 5 minutes to see how we can make this work for your sellers. When are you free today or tomorrow?"
+        base_reply = f"Got the info, thanks. I'll have {partner_name} pencil it out and reach back out if the numbers make sense."
         reply = polish_reply_with_gemini("CATCH_ALL_APPT", base_reply, agent, message)
 
         state_updates["suggested_reply"] = reply
@@ -1401,7 +1521,7 @@ class BotEngine:
 
         parts = agent.get("full_name", "").split()
         first_name = agent.get("first_name") or (parts[0] if parts else "") or "there"
-        addr = agent.get("primary_address", "the listing")
+        addr = clean_address_for_sms(agent.get("primary_address", "the listing"))
         city = agent.get("primary_city", "Florida")
         county = agent.get("county", "Florida")
 
@@ -1417,7 +1537,7 @@ class BotEngine:
                 "requires_call": True
             }
         elif days_silent >= fu2_days and agent.get("pipeline_stage") != "Follow-Up #2 Sent":
-            msg = SCRIPTS["FOLLOWUP_2"].format(first_name=first_name, address=addr, county=county)
+            msg = sanitize_sms_no_hyphens(SCRIPTS["FOLLOWUP_2"].format(first_name=first_name, address=addr, county=county))
             return {
                 "eligible": True,
                 "campaign_step": "FOLLOW_UP_2",
@@ -1429,7 +1549,7 @@ class BotEngine:
                 "requires_call": False
             }
         elif days_silent >= fu1_days and agent.get("pipeline_stage") not in ["Follow-Up #1 Sent", "Follow-Up #2 Sent"]:
-            msg = SCRIPTS["FOLLOWUP_1"].format(first_name=first_name, address=addr, city=city)
+            msg = sanitize_sms_no_hyphens(SCRIPTS["FOLLOWUP_1"].format(first_name=first_name, address=addr, city=city))
             return {
                 "eligible": True,
                 "campaign_step": "FOLLOW_UP_1",

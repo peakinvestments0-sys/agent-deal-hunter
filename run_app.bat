@@ -6,6 +6,9 @@ echo  STARTING AGENT DEAL HUNTER
 echo  Realtor Off-Market and Pocket Listing Engine
 echo ========================================================
 echo.
-start "" cmd /c "timeout /t 2 /nobreak >nul & start chrome http://127.0.0.1:8001"
-python server.py
-pause
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0start_app.ps1"
+if errorlevel 1 (
+    pause
+    exit /b 1
+)
+start "" "http://127.0.0.1:8001"

@@ -17,6 +17,7 @@ from src.storage import data_manager
 from src.deal_calculator import calculate_buy_box, generate_setup_call_hud
 from src.sms_gateway import load_sms_settings, save_sms_settings, send_sms, test_sms_connection
 from src.email_sender import load_email_settings, save_email_settings, send_email, test_smtp_connection
+from src.comp_report_pdf import generate_comp_report_pdf, build_comp_report_filename
 from src.pandadoc_client import (
     load_pandadoc_settings, save_pandadoc_settings, 
     generate_loi_html, generate_farbar_html, generate_contract_pdf_bytes, 
@@ -29,6 +30,7 @@ from src.bot_engine import (
 )
 from src.scheduler import cadence_scheduler
 from src.drip_engine import drip_engine
+from src.desk_reset import clear_desk, desk_reset_lock
 from src.lauren_engine import (
     load_fixers, save_fixers, calculate_trojan_horse_mao,
     lauren_engine
@@ -37,10 +39,26 @@ from src.lana_engine import (
     load_lots, save_lots, calculate_residual_land_value,
     lana_engine, load_build_costs, passes_infill_filters
 )
+from src.lana_comps import run_lot_comps_underwriting
 from src.sdf_parser import (
     load_land_comps, parse_all_sdf_in_dir, ingest_sdf_file_to_hub,
     get_area_comp_benchmarks
 )
+from src.florida_underwriter_engine import underwrite_407flips_deal
+from src.underwriter_bridge import run_underwriter_for_fixer
+from src.intake_pipeline import (
+    add_saved_search,
+    enqueue_intake_batch,
+    get_intake_status,
+    load_saved_searches,
+    pop_next_rotation_searches,
+    remove_saved_search,
+    update_schedule_settings,
+    validate_fixer_for_offer_dispatch,
+)
+from src.fixer_call_hud import router as fixer_call_hud_router
+from src.land_call_hud import router as land_call_hud_router
+from src.server_runtime import capture_runtime
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -50,6 +68,14 @@ async def lifespan(app: FastAPI):
     cadence_scheduler.stop()
 
 app = FastAPI(title="Agent Deal Hunter", version="1.0.0", lifespan=lifespan)
+app.include_router(fixer_call_hud_router)
+app.include_router(land_call_hud_router)
+SERVER_RUNTIME = capture_runtime()
+
+
+@app.get("/api/runtime")
+def get_server_runtime():
+    return SERVER_RUNTIME
 
 app.add_middleware(
     CORSMiddleware,
@@ -58,6 +84,16 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+@app.middleware("http")
+async def add_no_cache_headers(request: Request, call_next):
+    response = await call_next(request)
+    path = request.url.path
+    if path.endswith(".js") or path.endswith(".html") or path == "/" or path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+        response.headers["Pragma"] = "no-cache"
+        response.headers["Expires"] = "0"
+    return response
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 FRONTEND_DIR = os.path.join(BASE_DIR, "frontend")
@@ -80,6 +116,7 @@ class EditAgentRequest(BaseModel):
     primary_address: Optional[str] = None
     primary_city: Optional[str] = None
     primary_price: Optional[float] = None
+    hud_notes: Optional[Dict[str, Dict[str, Any]]] = None
 
 class CreateAgentRequest(BaseModel):
     full_name: str
@@ -135,6 +172,24 @@ class CalculateDealRequest(BaseModel):
     occupancy: str = "Vacant"
     timeline: str = "ASAP"
 
+class Underwrite407FlipsRequest(BaseModel):
+    address: str
+    listing_price: Optional[float] = 0.0
+    arv: Optional[float] = 0.0
+    sqft: Optional[int] = 1500
+    year_built: Optional[int] = 1980
+    beds: Optional[int] = 3
+    baths: Optional[int] = 2
+    condition: Optional[str] = "average"
+    condition_notes: Optional[str] = ""
+    wholesale_fee: Optional[float] = 0.0
+    agent_name: Optional[str] = "Listing Agent"
+    fixer_id: Optional[str] = None
+    rehab_cost: Optional[float] = None
+    rehab_per_sqft: Optional[float] = None
+    rehab_tier: Optional[str] = None
+    completed_capex: Optional[List[str]] = None
+
 class SendSmsRequest(BaseModel):
     agent_id: str
     phone: str
@@ -168,20 +223,44 @@ class IngestFixerRequest(BaseModel):
     agent_phone: Optional[str] = ""
     agent_email: Optional[str] = ""
     brokerage: Optional[str] = ""
+    photo_urls: Optional[List[str]] = None
+    summary_for_outreach: Optional[str] = ""
+    red_flags: Optional[List[str]] = None
+    status: Optional[str] = None
 
 class IngestBulkFixersRequest(BaseModel):
     listings: List[Dict[str, Any]]
+    auto_pipeline: Optional[bool] = False
+    source: Optional[str] = "extension"
+
+class UpdateFixerStatusRequest(BaseModel):
+    status: str
+    reason: Optional[str] = None
+
+class AddSavedSearchRequest(BaseModel):
+    label: str
+    url: str
+    city: Optional[str] = ""
+
+class UpdateIntakeScheduleRequest(BaseModel):
+    enabled: Optional[bool] = None
+    frequency: Optional[str] = None
+    run_times: Optional[List[str]] = None
+    rotation_mode: Optional[str] = None
+    spacing_minutes: Optional[int] = None
+    buy_box: Optional[Dict[str, Any]] = None
 
 class CalculateFixerMaoRequest(BaseModel):
     arv: float
     sqft: float
-    rehab_per_sqft: Optional[float] = 40.0
+    rehab_per_sqft: Optional[float] = 35.0
+    rehab_tier: Optional[str] = None
     high_ticket_total: Optional[float] = 0.0
     closing_cost_pct: Optional[float] = 0.02
     carrying_cost_pct: Optional[float] = 0.02
     commission_pct: Optional[float] = 0.05
     flipper_profit_pct: Optional[float] = 0.15
-    wholesale_fee: Optional[float] = 0.0
+    wholesale_fee: Optional[float] = 10000.0
 
 class FixerInboundRequest(BaseModel):
     message: str
@@ -214,11 +293,17 @@ class IngestLotRequest(BaseModel):
     agent_email: Optional[str] = ""
     brokerage: Optional[str] = "Local Realty"
     remarks: Optional[str] = ""
+    redfin_url: Optional[str] = ""
+    photo_url: Optional[str] = ""
     neighborhood_code: Optional[str] = None
     market_area: Optional[str] = None
     planned_sqft: Optional[float] = 2000.0
 
 class UnderwriteLotRequest(BaseModel):
+    land_comp_value: Optional[float] = None
+    max_payable_pct: Optional[float] = 75.0
+    offer_comp_pct: Optional[float] = 65.0
+    list_cap_pct: Optional[float] = 60.0
     planned_sqft: Optional[float] = 2000.0
     finished_newbuild_value: Optional[float] = None
     builder_profit_pct: Optional[float] = 0.18
@@ -239,6 +324,9 @@ class LotInboundRequest(BaseModel):
 
 class UpdateLotPhoneRequest(BaseModel):
     phone: str
+
+class UpdateLotEmailRequest(BaseModel):
+    email: str
 
 class ConsolidateAgentLotsRequest(BaseModel):
     agent_name: str
@@ -276,20 +364,25 @@ class ContractPayload(BaseModel):
     property_address: str
     city: str = ""
     zip: str = ""
-    county: str = "FL"
+    county: str = ""
     apn: str = ""
     legal_description: str = ""
-    seller_name: str = "Property Owner of Record"
+    seller_name: str = ""
     buyer_name: str = "Peak Investments LLC"
     buyer_signer_name: str = "Johnathan Roberts"
-    recipient_email: str
+    recipient_email: str = ""
     agent_name: str = ""
     brokerage_name: str = ""
     purchase_price: float = 0.0
     escrow_deposit: float = 2500.0
     inspection_days: int = 7
-    closing_days: int = 14
+    closing_days: Optional[int] = 21
+    closing_timeline: str = "21 days or sooner"
+    acceptance_days: int = 3
     title_company: str = "Title Insights"
+    is_off_market: bool = False
+    deposit_days: Optional[str] = None
+    additional_terms: Optional[str] = None
 
 class StartDripRequest(BaseModel):
     desk: Optional[str] = "BROOKE"  # "BROOKE", "LAUREN", "ALL"
@@ -558,6 +651,33 @@ def edit_agent_endpoint(agent_id: str, req: EditAgentRequest):
         raise HTTPException(status_code=404, detail="Agent not found")
     return {"status": "success", "agent": updated}
 
+@app.put("/api/agent/{agent_id}")
+def put_agent_endpoint(agent_id: str, req: EditAgentRequest):
+    return edit_agent_endpoint(agent_id, req)
+
+@app.post("/api/pipeline/refresh")
+def refresh_pipeline_endpoint():
+    data_manager.refresh()
+    total = len(data_manager.cached_agents)
+    with_phone = sum(1 for a in data_manager.cached_agents.values() if a.get("phone"))
+    return {"status": "success", "total_agents": total, "with_phone": with_phone}
+
+
+def clear_selected_desk(desk: str):
+    if desk == "BROOKE" and cadence_scheduler._is_running_now:
+        raise HTTPException(status_code=409, detail="Follow-ups are still running. Please retry when they finish.")
+    try:
+        return clear_desk(desk)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail="Could not clear the desk. Check the server log before retrying.") from exc
+
+
+@app.post("/api/agents/clear")
+def clear_all_agents_endpoint():
+    return clear_selected_desk("BROOKE")
+
 @app.post("/api/agent/create")
 def create_agent_endpoint(req: CreateAgentRequest):
     new_agent = data_manager.create_custom_agent(req.dict())
@@ -605,12 +725,257 @@ def calculate_deal(req: CalculateDealRequest):
         buy_box=buy_box,
         condition_notes=req.condition,
         occupancy=req.occupancy,
-        timeline=req.timeline
+        timeline=req.timeline,
+        has_financial_inputs=req.listing_price > 0 or req.estimated_value > 0
     )
     return {
         "buy_box": buy_box,
         "hud": hud
     }
+
+@app.post("/api/underwrite/407flips")
+def underwrite_407flips_deal_endpoint(req: Underwrite407FlipsRequest):
+    """
+    407flips Master Underwriting API Endpoint — aligned with Get ARV & 407-Flips-Calculator.
+    Uses effective_arv and underwriting rehab (9% fees, 15% profit, triggers as ammo only).
+    """
+    arv_val = req.arv or 0.0
+    rehab_cost = req.rehab_cost
+    rehab_per_sqft = req.rehab_per_sqft
+    rehab_tier = req.rehab_tier
+    cond_notes = req.condition_notes or ""
+    completed_capex = req.completed_capex
+    comps = None
+
+    if req.fixer_id:
+        fixers = load_fixers()
+        fixer = next((f for f in fixers if f.get("id") == req.fixer_id), None)
+        if fixer:
+            uw = fixer.get("underwriting") or {}
+            arv_uw = fixer.get("arv_underwriting") or {}
+            if not arv_val:
+                arv_val = float(fixer.get("effective_arv") or uw.get("arv") or arv_uw.get("arv") or fixer.get("redfin_estimate") or 0.0)
+            if rehab_cost is None and uw.get("total_rehab") is not None:
+                rehab_cost = float(uw["total_rehab"])
+            elif rehab_cost is None and arv_uw.get("total_rehab") is not None:
+                rehab_cost = float(arv_uw["total_rehab"])
+            if rehab_per_sqft is None:
+                rehab_per_sqft = uw.get("rehab_per_sqft") or arv_uw.get("rehab_per_sqft")
+            if rehab_tier is None:
+                rehab_tier = uw.get("rehab_tier") or arv_uw.get("rehab_tier")
+            if not cond_notes:
+                cond_notes = fixer.get("remarks") or ""
+            if completed_capex is None:
+                completed_capex = uw.get("completed_capex") or arv_uw.get("completed_capex")
+            comps = uw.get("comps") or arv_uw.get("comps")
+
+    res = underwrite_407flips_deal(
+        address=req.address,
+        listing_price=req.listing_price or 0.0,
+        arv=arv_val,
+        sqft=req.sqft or 1500,
+        year_built=req.year_built or 1980,
+        beds=req.beds or 3,
+        baths=req.baths or 2,
+        condition=req.condition or "average",
+        condition_notes=cond_notes,
+        wholesale_fee=req.wholesale_fee if req.wholesale_fee is not None else 0.0,
+        agent_name=req.agent_name or "Listing Agent",
+        comps=comps,
+        rehab_cost=rehab_cost,
+        rehab_per_sqft=rehab_per_sqft,
+        rehab_tier=rehab_tier,
+        completed_capex=completed_capex,
+    )
+    return {"status": "success", "report": res}
+
+@app.post("/api/fixers/{fixer_id}/underwrite-407flips")
+def underwrite_fixer_407flips_endpoint(fixer_id: str, req: Optional[Underwrite407FlipsRequest] = None):
+    """
+    Lauren Desk 1-Click 407flips Underwriting:
+    Pulls fixer effective_arv, underwriting rehab, and remarks from Lauren's Desk,
+    runs aligned 4-Point triggers (ammo only) & 9%+15% MAO, and stores the report on the fixer card.
+    """
+    fixers = load_fixers()
+    fixer = next((f for f in fixers if f.get("id") == fixer_id), None)
+    if not fixer:
+        raise HTTPException(status_code=404, detail="Fixer listing not found on Lauren Desk")
+
+    uw_existing = fixer.get("underwriting") or {}
+    arv_uw = fixer.get("arv_underwriting") or {}
+
+    address = (req.address if req and req.address else fixer.get("address", ""))
+    listing_price = (req.listing_price if req and req.listing_price else (fixer.get("list_price") or 0.0))
+    arv = (
+        req.arv
+        if req and req.arv
+        else (fixer.get("effective_arv") or uw_existing.get("arv") or arv_uw.get("arv") or fixer.get("redfin_estimate") or listing_price or 250000.0)
+    )
+    sqft = int(req.sqft if req and req.sqft else (fixer.get("sqft") or 1400))
+
+    raw_yb = req.year_built if req and req.year_built else fixer.get("year_built", 1980)
+    try:
+        clean_yb = int(re.sub(r'[^0-9]', '', str(raw_yb))[:4]) if raw_yb else 1980
+    except Exception:
+        clean_yb = 1980
+
+    beds = int(req.beds if req and req.beds else (re.sub(r'[^0-9]', '', str(fixer.get("beds", "3"))) or 3))
+    baths = int(req.baths if req and req.baths else (re.sub(r'[^0-9]', '', str(fixer.get("baths", "2"))) or 2))
+    cond_notes = (req.condition_notes if req and req.condition_notes else fixer.get("remarks", ""))
+    ws_fee = (req.wholesale_fee if req and req.wholesale_fee is not None else 0.0)
+
+    rehab_cost = req.rehab_cost if req and req.rehab_cost is not None else (
+        uw_existing.get("total_rehab") if uw_existing.get("total_rehab") is not None else arv_uw.get("total_rehab")
+    )
+    rehab_per_sqft = req.rehab_per_sqft if req and req.rehab_per_sqft is not None else (
+        uw_existing.get("rehab_per_sqft") if uw_existing.get("rehab_per_sqft") is not None else arv_uw.get("rehab_per_sqft")
+    )
+    rehab_tier = req.rehab_tier if req and req.rehab_tier else (
+        uw_existing.get("rehab_tier") or arv_uw.get("rehab_tier")
+    )
+    completed_capex = req.completed_capex if req and req.completed_capex is not None else (
+        uw_existing.get("completed_capex") or arv_uw.get("completed_capex")
+    )
+
+    report = underwrite_407flips_deal(
+        address=address,
+        listing_price=float(listing_price),
+        arv=float(arv),
+        sqft=sqft,
+        year_built=clean_yb,
+        beds=beds,
+        baths=baths,
+        condition="average",
+        condition_notes=cond_notes,
+        wholesale_fee=float(ws_fee),
+        agent_name=fixer.get("agent_name", "Listing Agent"),
+        comps=uw_existing.get("comps") or arv_uw.get("comps"),
+        rehab_cost=float(rehab_cost) if rehab_cost is not None else None,
+        rehab_per_sqft=float(rehab_per_sqft) if rehab_per_sqft is not None else None,
+        rehab_tier=rehab_tier,
+        completed_capex=completed_capex,
+    )
+
+    mb = report["mao_breakdown"]
+    fixer["underwriting_407flips"] = report
+    fixer["effective_arv"] = mb["arv"]
+    if "underwriting" not in fixer or not isinstance(fixer["underwriting"], dict):
+        fixer["underwriting"] = {}
+    uw = fixer["underwriting"]
+    uw["arv"] = mb["arv"]
+    uw["sqft"] = float(sqft)
+    uw["rehab_tier"] = mb["rehab_tier"]
+    uw["rehab_per_sqft"] = mb["rehab_per_sqft"]
+    uw["total_rehab"] = mb["rehab_cost"]
+    uw["closing_cost"] = mb["closing_cost_2pct"]
+    uw["carrying_cost"] = mb["carrying_cost_2pct"]
+    uw["agent_commission"] = mb["agent_commission_5pct"]
+    uw["total_fees"] = mb["total_fees_9pct"]
+    uw["total_fees_pct"] = 9.0
+    uw["flippers_profit"] = mb["flipper_profit_15pct"]
+    uw["flippers_profit_pct"] = 15.0
+    uw["dispo_target"] = mb["dispo_price"]
+    uw["wholesale_fee"] = 0.0
+    uw["offer_price"] = mb["max_offer_mao"]
+    uw["clean_cash_offer"] = report["three_tier_offers"]["offer_1_clean_cash"]["amount"]
+    uw["inspection_offer"] = report["three_tier_offers"]["offer_2_inspection_contingency"]["amount"]
+    uw["terms_offer"] = report["three_tier_offers"]["offer_3_terms_novation"]["amount"]
+    fixer["last_interaction"] = time.strftime("%Y-%m-%d %H:%M:%S")
+    save_fixers(fixers)
+
+    return {"status": "success", "fixer": fixer, "report": report}
+
+@app.post("/api/fixers/{fixer_id}/get-arv")
+def get_fixer_arv_endpoint(fixer_id: str):
+    """
+    Run the external florida_real_estate_underwriter pipeline for a fixer's address
+    and persist ARV, rehab tier & $/sqft, MAO, one-line justification, and comp table.
+    """
+    fixers = load_fixers()
+    fixer = next((f for f in fixers if f.get("id") == fixer_id), None)
+    if not fixer:
+        raise HTTPException(status_code=404, detail="Fixer listing not found on Lauren Desk")
+
+    try:
+        result = run_underwriter_for_fixer(fixer)
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Underwriter failed: {exc}")
+
+    fixer["arv_underwriting"] = result
+    fixer["effective_arv"] = result["arv"]
+    if not fixer.get("year_built") and result.get("year_built"):
+        fixer["year_built"] = result["year_built"]
+    if not fixer.get("remarks") and result.get("remarks_used"):
+        fixer["remarks"] = result["remarks_used"]
+
+    if "underwriting" not in fixer or not isinstance(fixer["underwriting"], dict):
+        fixer["underwriting"] = {}
+    uw = fixer["underwriting"]
+
+    arv_val = float(result["arv"])
+    sqft_val = float(result.get("sqft") or fixer.get("sqft") or 0)
+    total_rehab_val = float(result["total_rehab"])
+    sqft_rehab_val = float(result.get("sqft_rehab_cost", total_rehab_val))
+    high_ticket_val = float(result.get("high_ticket_total", 0.0))
+    closing_val = float(result.get("closing_cost", round(arv_val * 0.02, 2)))
+    carrying_val = float(result.get("carrying_cost", round(arv_val * 0.02, 2)))
+    commission_val = float(result.get("agent_commission", round(arv_val * 0.05, 2)))
+    fees_9pct_val = float(result.get("non_profit_fees", closing_val + carrying_val + commission_val))
+    profit_val = float(result.get("flippers_profit", round(arv_val * 0.15, 2)))
+    mao_val = float(result["mao"])
+
+    uw["arv"] = arv_val
+    uw["sqft"] = sqft_val
+    uw["rehab_tier"] = result["rehab_tier"]
+    uw["rehab_per_sqft"] = float(result["rehab_per_sqft"])
+    uw["sqft_rehab_cost"] = sqft_rehab_val
+    uw["high_ticket_total"] = high_ticket_val
+    uw["total_rehab"] = total_rehab_val
+    uw["rehab_pct_of_arv"] = round((total_rehab_val / arv_val) * 100.0, 1) if arv_val > 0 else 0.0
+    uw["closing_cost"] = closing_val
+    uw["carrying_cost"] = carrying_val
+    uw["agent_commission"] = commission_val
+    uw["total_fees"] = fees_9pct_val
+    uw["total_fees_pct"] = 9.0
+    uw["flippers_profit"] = profit_val
+    uw["flippers_profit_pct"] = 15.0
+    uw["dispo_target"] = mao_val
+    uw["wholesale_fee"] = 0.0
+    uw["offer_price"] = mao_val
+    uw["discount_from_arv_pct"] = round(((arv_val - mao_val) / arv_val) * 100.0, 1) if arv_val > 0 else 0.0
+    uw["lowball_cash_offer"] = result["lowball_cash_offer"]
+    uw["clean_cash_offer"] = result["offer_1_clean_cash"]
+    uw["inspection_offer"] = result["offer_2_inspection_target"]
+    uw["terms_offer"] = result["offer_3_novation_terms"]
+    uw["completed_capex"] = list(result.get("completed_capex") or [])
+    uw["one_line_justification"] = result["one_line_justification"]
+    uw["comps"] = result["comps"]
+    uw["math_explanation"] = result["one_line_justification"]
+    uw["arv_below_as_is_flag"] = bool(result.get("arv_below_as_is_flag", False))
+    uw["sanity_warnings"] = list(result.get("sanity_warnings") or [])
+
+    if uw["arv_below_as_is_flag"]:
+        fixer["underwriting_contradiction_flag"] = True
+        details = list(fixer.get("contradiction_details") or [])
+        for w in uw["sanity_warnings"]:
+            if w not in details:
+                details.append(w)
+        fixer["contradiction_details"] = details
+    else:
+        existing_details = [
+            d for d in (fixer.get("contradiction_details") or [])
+            if "SANITY CHECK FLAGGED" not in str(d)
+        ]
+        fixer["contradiction_details"] = existing_details
+        if not existing_details:
+            fixer["underwriting_contradiction_flag"] = False
+
+    fixer["last_interaction"] = time.strftime("%Y-%m-%d %H:%M:%S")
+    save_fixers(fixers)
+
+    return {"status": "success", "fixer": fixer, "arv_underwriting": result}
 
 # --- SMS Gateway Endpoints ---
 @app.get("/api/sms/settings")
@@ -773,13 +1138,14 @@ def toggle_scheduler_endpoint(req: Dict[str, Any]):
 # --- Auto-Drip Outbound Queue Endpoints (Load & Go) ---
 @app.post("/api/drip/start")
 def start_drip_endpoint(req: StartDripRequest):
-    return drip_engine.start_drip(
-        desk=req.desk or "BROOKE",
-        min_delay=req.min_delay or 60,
-        max_delay=req.max_delay or 120,
-        county=req.county,
-        limit=req.limit
-    )
+    with desk_reset_lock:
+        return drip_engine.start_drip(
+            desk=req.desk or "BROOKE",
+            min_delay=req.min_delay or 60,
+            max_delay=req.max_delay or 120,
+            county=req.county,
+            limit=req.limit
+        )
 
 @app.post("/api/drip/pause")
 def pause_drip_endpoint():
@@ -832,15 +1198,99 @@ def test_send_email_endpoint(req: TestEmailRequest):
         agent_id="test_email"
     )
 
+def _find_fixer_for_email(agent_id: str, metadata: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
+    fixers = load_fixers()
+    if agent_id:
+        for f in fixers:
+            if f.get("id") == agent_id:
+                return f
+    addr = str((metadata or {}).get("address") or "").strip().lower()
+    if addr:
+        for f in fixers:
+            if str(f.get("address") or "").strip().lower() == addr:
+                return f
+    return None
+
+@app.get("/api/lauren/fixers/{fixer_id}/comp-report.pdf")
+def get_fixer_comp_report_pdf(fixer_id: str):
+    fixer = _find_fixer_for_email(fixer_id)
+    if not fixer:
+        raise HTTPException(status_code=404, detail="Fixer not found")
+    pdf_bytes = generate_comp_report_pdf(fixer)
+    filename = build_comp_report_filename(fixer)
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'inline; filename="{filename}"'},
+    )
+
 @app.post("/api/email/send")
 def send_email_endpoint(req: SendEmailRequest):
-    return send_email(
-        recipient_email=req.recipient_email,
-        subject=req.subject,
-        html_body=req.html_content,
-        agent_id=req.agent_id,
-        metadata=req.metadata
-    )
+    meta = dict(req.metadata or {})
+    subj_lower = (req.subject or "").lower()
+    is_loi = (meta.get("template") == "loi_offer") or ("loi" in subj_lower) or subj_lower.startswith("offer on ")
+    attachments = None
+    matched_fixer = None
+
+    if is_loi:
+        matched_fixer = _find_fixer_for_email(req.agent_id, meta)
+        if matched_fixer:
+            # Hard backend guardrail: never dispatch an offer email if ARV/offer is blank, 0, or unverified.
+            guard_ok, guard_reason = validate_fixer_for_offer_dispatch(matched_fixer)
+            if not guard_ok:
+                fixers = load_fixers()
+                for f in fixers:
+                    if f.get("id") == matched_fixer.get("id"):
+                        f["status"] = "Needs_Human"
+                        f["needs_human_reason"] = f"Offer email blocked: {guard_reason}"
+                        f["last_interaction"] = time.strftime("%Y-%m-%d %H:%M:%S")
+                        break
+                save_fixers(fixers)
+                return {
+                    "status": "error",
+                    "blocked": True,
+                    "fixer_id": matched_fixer.get("id"),
+                    "fixer_status": "Needs_Human",
+                    "message": f"Offer email blocked by guardrail: {guard_reason} Lead flagged Needs_Human.",
+                }
+            pdf_bytes = generate_comp_report_pdf(matched_fixer, overrides=meta)
+            filename = build_comp_report_filename(matched_fixer, overrides=meta)
+            attachments = [{
+                "filename": filename,
+                "content": pdf_bytes,
+                "mime_type": "application/pdf",
+            }]
+
+    kwargs = {
+        "recipient_email": req.recipient_email,
+        "subject": req.subject,
+        "html_body": req.html_content,
+        "agent_id": req.agent_id,
+        "metadata": meta,
+    }
+    if attachments:
+        kwargs["attachments"] = attachments
+    result = send_email(**kwargs)
+
+    # After LOI email succeeds for a fixer, load Step 4 Offer Heads-Up text into the SMS box
+    # and advance the card to Stage 4 (OFFER_SENT) without auto-sending any SMS.
+    if is_loi and matched_fixer and isinstance(result, dict) and result.get("status") == "success":
+        fixers = load_fixers()
+        target_fixer = next((f for f in fixers if f.get("id") == matched_fixer.get("id")), None)
+        if target_fixer:
+            offer_override = meta.get("offer_amount")
+            heads_up_sms = lauren_engine.generate_offer_heads_up_sms(target_fixer, offer_override=offer_override)
+            target_fixer["suggested_reply"] = heads_up_sms
+            target_fixer["current_node"] = "OFFER_SENT"
+            target_fixer["status"] = "OFFER_SENT"
+            target_fixer["last_interaction"] = time.strftime("%Y-%m-%d %H:%M:%S")
+            save_fixers(fixers)
+            result = dict(result)
+            result["fixer_updated"] = True
+            result["fixer_id"] = target_fixer.get("id")
+            result["offer_heads_up_sms"] = heads_up_sms
+
+    return result
 
 # --- PandaDoc Endpoints ---
 @app.get("/api/pandadoc/settings")
@@ -858,17 +1308,83 @@ def test_pandadoc_cfg(req: Optional[TestPandadocRequest] = None):
     key = req.key if req else None
     return test_pandadoc_connection(mode_override=mode, key_override=key)
 
+@app.get("/api/property/parcel-lookup")
+def property_parcel_lookup_endpoint(
+    address: str,
+    city: str = "",
+    zip: str = "",
+    fixer_id: str = "",
+    agent_id: str = "",
+):
+    from src.fl_parcel_lookup import lookup_florida_parcel
+
+    result = lookup_florida_parcel(address, city, zip)
+
+    # Persist/cache verified parcel data onto fixer or agent record when an ID is supplied
+    if result.get("verified"):
+        try:
+            if fixer_id:
+                fixers = load_fixers()
+                fixer = next((f for f in fixers if f.get("id") == fixer_id), None)
+                if fixer is not None:
+                    if result.get("apn"):
+                        fixer["apn"] = result["apn"]
+                    if result.get("seller_name"):
+                        fixer["seller_name"] = result["seller_name"]
+                    if result.get("legal_description"):
+                        fixer["legal_description"] = result["legal_description"]
+                    if result.get("county"):
+                        fixer["county"] = result["county"]
+                    if result.get("phy_zip") and not re.match(r"^3[2-4]\d{3}$", str(fixer.get("zip") or "").strip()):
+                        fixer["zip"] = result["phy_zip"]
+                    fixer["parcel_verified"] = True
+                    save_fixers(fixers)
+            elif agent_id:
+                agent = data_manager.get_agent(agent_id)
+                if agent is not None:
+                    if result.get("county"):
+                        agent["county"] = result["county"]
+                    listings = agent.get("listings") or []
+                    if listings:
+                        if result.get("apn"):
+                            listings[0]["apn"] = result["apn"]
+                        if result.get("seller_name"):
+                            listings[0]["owner_name"] = result["seller_name"]
+                        if result.get("legal_description"):
+                            listings[0]["legal_description"] = result["legal_description"]
+                        listings[0]["parcel_verified"] = True
+                    data_manager.save_agent(agent)
+        except Exception as cache_err:
+            print(f"[WARN] Parcel cache persist skipped: {cache_err}")
+
+    return result
+
+
 @app.post("/api/contract/pdf")
 async def download_contract_pdf(payload: ContractPayload):
     try:
+        safe_addr = re.sub(r'[^a-zA-Z0-9_-]', '_', payload.property_address)
         if payload.contract_type == "loi":
             html = generate_loi_html(payload.dict(), for_pandadoc=False)
-            filename = f"LOI_{re.sub(r'[^a-zA-Z0-9_-]', '_', payload.property_address)}.pdf"
+            filename = f"LOI_{safe_addr}.pdf"
             pdf_bytes = await generate_contract_pdf_bytes(html)
         else:
-            from src.farbar_filler import fill_official_farbar_pdf
-            filename = f"FARBAR_ASIS_{re.sub(r'[^a-zA-Z0-9_-]', '_', payload.property_address)}.pdf"
-            pdf_bytes = fill_official_farbar_pdf(payload.dict())
+            contract_dict = payload.dict()
+            matched_lot = None
+            if payload.agent_id:
+                matched_lot = next((l for l in load_lots() if l.get("id") == payload.agent_id), None)
+            if payload.contract_type == "vacant_land" or matched_lot is not None:
+                from src.vac14_filler import fill_official_vac14_pdf
+                if matched_lot and not contract_dict.get("agent_phone"):
+                    contract_dict["agent_phone"] = matched_lot.get("agent_phone") or ""
+                if not contract_dict.get("title_company") or contract_dict.get("title_company") == "Title Insights":
+                    contract_dict["title_company"] = "TBD"
+                filename = f"VAC14_Offer_{safe_addr}.pdf"
+                pdf_bytes = fill_official_vac14_pdf(contract_dict)
+            else:
+                from src.farbar_filler import fill_official_farbar_pdf
+                filename = f"FARBAR_ASIS_{safe_addr}.pdf"
+                pdf_bytes = fill_official_farbar_pdf(contract_dict)
 
         return Response(
             content=pdf_bytes,
@@ -881,6 +1397,265 @@ async def download_contract_pdf(payload: ContractPayload):
         traceback.print_exc()
         raise HTTPException(status_code=500, detail=f"PDF rendering failed: {repr(e)}")
 
+@app.post("/api/contract/farbar/email")
+def send_farbar_email_with_comps_endpoint(payload: ContractPayload):
+    """
+    Locked Pair 2 — Emails the pre-filled 14-page Florida FAR/BAR As-Is PDF +
+    Comp Report PDF directly via SMTP2GO, enforces the ARV/offer guardrail,
+    auto-fills Florida Parcel GIS data if missing, and loads the Pair 2 heads-up SMS.
+    """
+    from src.farbar_filler import fill_official_farbar_pdf
+    from src.fl_parcel_lookup import lookup_florida_parcel
+
+    contract_dict = payload.dict()
+    matched_fixer = _find_fixer_for_email(payload.agent_id, {"address": payload.property_address})
+
+    recipient_email = (payload.recipient_email or (matched_fixer.get("agent_email") if matched_fixer else "") or "").strip()
+    if not recipient_email or "@" not in recipient_email:
+        return {"status": "error", "message": "Valid recipient agent email is required."}
+
+    if matched_fixer:
+        guard_ok, guard_reason = validate_fixer_for_offer_dispatch(matched_fixer)
+        if not guard_ok:
+            fixers = load_fixers()
+            for f in fixers:
+                if f.get("id") == matched_fixer.get("id"):
+                    f["status"] = "Needs_Human"
+                    f["needs_human_reason"] = f"Contract email blocked: {guard_reason}"
+                    f["last_interaction"] = time.strftime("%Y-%m-%d %H:%M:%S")
+                    break
+            save_fixers(fixers)
+            return {
+                "status": "error",
+                "blocked": True,
+                "fixer_id": matched_fixer.get("id"),
+                "fixer_status": "Needs_Human",
+                "message": f"Contract email blocked by guardrail: {guard_reason} Lead flagged Needs_Human.",
+            }
+
+        # Populate missing offer/address/agent fields from fixer record if called directly by Muse
+        uw = matched_fixer.get("underwriting") or {}
+        if not contract_dict.get("purchase_price") or float(contract_dict["purchase_price"]) <= 0:
+            contract_dict["purchase_price"] = float(uw.get("offer_price") or uw.get("dispo_target") or 0)
+        if not contract_dict.get("escrow_deposit") or float(contract_dict["escrow_deposit"]) <= 0:
+            contract_dict["escrow_deposit"] = round(float(contract_dict["purchase_price"]) * 0.01, 2)
+        if not contract_dict.get("property_address"):
+            contract_dict["property_address"] = matched_fixer.get("address") or ""
+        if not contract_dict.get("city"):
+            contract_dict["city"] = matched_fixer.get("city") or ""
+        if not contract_dict.get("county"):
+            contract_dict["county"] = matched_fixer.get("county") or ""
+        if not contract_dict.get("zip"):
+            contract_dict["zip"] = matched_fixer.get("zip") or ""
+        if not contract_dict.get("agent_name") or contract_dict.get("agent_name") == "Listing Agent":
+            contract_dict["agent_name"] = matched_fixer.get("agent_name") or "Listing Agent"
+        if not contract_dict.get("brokerage_name") or contract_dict.get("brokerage_name") == "Listing Brokerage":
+            contract_dict["brokerage_name"] = matched_fixer.get("brokerage") or "Listing Brokerage"
+        if not contract_dict.get("seller_name"):
+            contract_dict["seller_name"] = matched_fixer.get("seller_name") or ""
+        if not contract_dict.get("apn"):
+            contract_dict["apn"] = matched_fixer.get("apn") or ""
+        if not contract_dict.get("legal_description"):
+            contract_dict["legal_description"] = matched_fixer.get("legal_description") or ""
+
+        # Auto-run FL Parcel GIS lookup if key legal fields are still blank
+        if not (contract_dict.get("apn") and contract_dict.get("seller_name") and contract_dict.get("legal_description")):
+            try:
+                gis = lookup_florida_parcel(
+                    contract_dict.get("property_address", ""),
+                    contract_dict.get("city", ""),
+                    contract_dict.get("zip", ""),
+                )
+                if gis.get("verified"):
+                    if not contract_dict.get("apn") and gis.get("apn"):
+                        contract_dict["apn"] = gis["apn"]
+                    if not contract_dict.get("seller_name") and gis.get("seller_name"):
+                        contract_dict["seller_name"] = gis["seller_name"]
+                    if not contract_dict.get("legal_description") and gis.get("legal_description"):
+                        contract_dict["legal_description"] = gis["legal_description"]
+                    if (not contract_dict.get("county") or str(contract_dict["county"]).upper() == "FL") and gis.get("county"):
+                        contract_dict["county"] = gis["county"]
+                    if gis.get("phy_zip") and not re.match(r"^3[2-4]\d{3}$", str(contract_dict.get("zip") or "").strip()):
+                        contract_dict["zip"] = gis["phy_zip"]
+            except Exception as gis_err:
+                print(f"[WARN] Auto parcel lookup during FAR/BAR email skipped: {gis_err}")
+
+    if not contract_dict.get("purchase_price") or float(contract_dict["purchase_price"]) <= 0:
+        return {"status": "error", "message": "Purchase price must be greater than zero."}
+
+    offer_amount = float(contract_dict["purchase_price"])
+    insp_days = int(contract_dict.get("inspection_days") or 7)
+    close_timeline = str(contract_dict.get("closing_timeline") or "21 days or sooner").strip() or "21 days or sooner"
+    acc_days = int(contract_dict.get("acceptance_days") or 3)
+
+    # 1. Check if this dispatch is for a Lana vacant lot (when not a Lauren fixer)
+    matched_lot = None
+    if not matched_fixer and payload.agent_id:
+        _all_lots = load_lots()
+        matched_lot = next((l for l in _all_lots if l.get("id") == payload.agent_id), None)
+
+    # 2. Generate filled offer PDF (VAC-14 Vacant Land Contract for Lana lots; ASIS-7x FAR/BAR for Lauren fixers)
+    safe_addr = re.sub(r"[^a-zA-Z0-9_-]", "_", str(contract_dict.get("property_address") or "Property"))
+    if matched_lot:
+        from src.vac14_filler import fill_official_vac14_pdf
+        if not contract_dict.get("agent_phone"):
+            contract_dict["agent_phone"] = matched_lot.get("agent_phone") or ""
+        if not contract_dict.get("title_company") or contract_dict.get("title_company") == "Title Insights":
+            contract_dict["title_company"] = "TBD"
+        vac14_pdf_bytes = fill_official_vac14_pdf(contract_dict)
+        attachments = [{
+            "filename": f"Cash_Offer_{safe_addr}.pdf",
+            "content": vac14_pdf_bytes,
+            "mime_type": "application/pdf",
+        }]
+        meta = {
+            "desk": "LANA",
+            "template": "lot_written_offer",
+            "address": contract_dict.get("property_address") or "",
+            "offer_amount": offer_amount,
+            "inspection_days": insp_days,
+            "closing_timeline": close_timeline,
+            "acceptance_days": acc_days,
+        }
+        subject, html_body = lana_engine.generate_contract_offer_email(
+            matched_lot,
+            offer_override=offer_amount,
+            inspection_days=insp_days,
+            closing_timeline=close_timeline,
+            acceptance_days=acc_days,
+        )
+    else:
+        farbar_pdf_bytes = fill_official_farbar_pdf(contract_dict)
+        attachments = [{
+            "filename": f"FARBAR_ASIS_{safe_addr}.pdf",
+            "content": farbar_pdf_bytes,
+            "mime_type": "application/pdf",
+        }]
+
+        # Generate and attach Comp Report PDF + build Locked Pair 2 Email (Lauren)
+        email_ctx = matched_fixer or {
+            "agent_name": contract_dict.get("agent_name") or "Listing Agent",
+            "address": contract_dict.get("property_address") or "Property",
+            "underwriting": {"offer_price": offer_amount, "arv": 0, "total_rehab": 0},
+        }
+        meta = {
+            "desk": "LAUREN",
+            "template": "farbar_offer",
+            "address": contract_dict.get("property_address") or "",
+            "offer_amount": offer_amount,
+            "inspection_days": insp_days,
+            "closing_timeline": close_timeline,
+            "acceptance_days": acc_days,
+        }
+        if matched_fixer:
+            comp_pdf_bytes = generate_comp_report_pdf(matched_fixer, overrides=meta)
+            comp_filename = build_comp_report_filename(matched_fixer, overrides=meta)
+            attachments.append({
+                "filename": comp_filename,
+                "content": comp_pdf_bytes,
+                "mime_type": "application/pdf",
+            })
+
+        subject, html_body = lauren_engine.generate_farbar_offer_email(
+            email_ctx,
+            offer_override=offer_amount,
+            inspection_days=insp_days,
+            closing_timeline=close_timeline,
+            acceptance_days=acc_days,
+        )
+
+    result = send_email(
+        recipient_email=recipient_email,
+        subject=subject,
+        html_body=html_body,
+        agent_id=payload.agent_id or (matched_fixer.get("id") if matched_fixer else ""),
+        metadata=meta,
+        attachments=attachments,
+    )
+
+    # 3. On success, cache parcel data, advance status, and dispatch/load heads-up SMS
+    if matched_fixer and isinstance(result, dict) and result.get("status") == "success":
+        fixers = load_fixers()
+        target_fixer = next((f for f in fixers if f.get("id") == matched_fixer.get("id")), None)
+        if target_fixer:
+            if contract_dict.get("apn"):
+                target_fixer["apn"] = contract_dict["apn"]
+            if contract_dict.get("seller_name"):
+                target_fixer["seller_name"] = contract_dict["seller_name"]
+            if contract_dict.get("legal_description"):
+                target_fixer["legal_description"] = contract_dict["legal_description"]
+            if contract_dict.get("county"):
+                target_fixer["county"] = contract_dict["county"]
+            heads_up_sms = lauren_engine.generate_farbar_heads_up_sms(target_fixer, offer_override=offer_amount)
+            phone = (target_fixer.get("agent_phone") or "").strip()
+            sms_sent = False
+            if phone:
+                sms_res = send_sms(
+                    phone=phone,
+                    message=heads_up_sms,
+                    agent_id=target_fixer.get("id"),
+                    metadata={"desk": "LAUREN", "trigger": "farbar_heads_up"},
+                )
+                sms_sent = isinstance(sms_res, dict) and sms_res.get("status") == "success"
+                target_fixer.setdefault("messages", []).append({
+                    "direction": "OUTBOUND",
+                    "sender": "Lauren",
+                    "text": heads_up_sms,
+                    "timestamp": time.strftime("%Y-%m-%d %H:%M:%S"),
+                })
+            target_fixer["suggested_reply"] = heads_up_sms
+            target_fixer["current_node"] = "FARBAR_SENT"
+            target_fixer["status"] = "FARBAR_SENT"
+            target_fixer["last_interaction"] = time.strftime("%Y-%m-%d %H:%M:%S")
+            save_fixers(fixers)
+            result = dict(result)
+            result["fixer_updated"] = True
+            result["fixer_id"] = target_fixer.get("id")
+            result["farbar_heads_up_sms"] = heads_up_sms
+            result["sms_auto_sent"] = sms_sent
+    elif matched_lot and isinstance(result, dict) and result.get("status") == "success":
+        lots = load_lots()
+        target_lot = next((l for l in lots if l.get("id") == matched_lot.get("id")), None)
+        if target_lot:
+            if contract_dict.get("apn"):
+                target_lot["parcel_id"] = contract_dict["apn"]
+                target_lot["apn"] = contract_dict["apn"]
+            if contract_dict.get("seller_name"):
+                target_lot["seller_name"] = contract_dict["seller_name"]
+            if contract_dict.get("legal_description"):
+                target_lot["legal_description"] = contract_dict["legal_description"]
+            if contract_dict.get("county"):
+                target_lot["county"] = contract_dict["county"]
+
+            heads_up_sms = lana_engine.generate_contract_offer_heads_up_sms(target_lot, offer_override=offer_amount)
+            phone = (target_lot.get("agent_phone") or "").strip()
+            sms_sent = False
+            if phone:
+                sms_res = send_sms(
+                    phone=phone,
+                    message=heads_up_sms,
+                    agent_id=target_lot.get("id"),
+                    metadata={"desk": "LANA", "trigger": "written_offer_heads_up"},
+                )
+                sms_sent = isinstance(sms_res, dict) and sms_res.get("status") == "success"
+                target_lot.setdefault("messages", []).append({
+                    "direction": "OUTBOUND",
+                    "sender": "Lana",
+                    "text": heads_up_sms,
+                    "timestamp": time.strftime("%Y-%m-%d %H:%M:%S"),
+                })
+            target_lot["status"] = "OFFER_SENT"
+            target_lot["last_outbound_date"] = time.strftime("%Y-%m-%d %H:%M:%S")
+            save_lots(lots)
+            result = dict(result)
+            result["lot_updated"] = True
+            result["lot_id"] = target_lot.get("id")
+            result["offer_heads_up_sms"] = heads_up_sms
+            result["sms_auto_sent"] = sms_sent
+
+    return result
+
+
 @app.post("/api/contract/pandadoc/send")
 async def send_pandadoc_contract_endpoint(payload: ContractPayload):
     if payload.contract_type == "loi":
@@ -888,7 +1663,59 @@ async def send_pandadoc_contract_endpoint(payload: ContractPayload):
             "status": "error",
             "message": "LOIs do not require PandaDoc. Please dispatch your LOI directly to the agent via Cellular SMS or Email."
         }
-    return await dispatch_pandadoc_contract(payload.dict(), contract_type=payload.contract_type)
+    contract_dict = payload.dict()
+    effective_contract_type = payload.contract_type
+    matched_fixer_pre = _find_fixer_for_email(payload.agent_id, {"address": payload.property_address})
+    if not matched_fixer_pre and payload.agent_id:
+        matched_lot_pre = next((l for l in load_lots() if l.get("id") == payload.agent_id), None)
+        if matched_lot_pre:
+            effective_contract_type = "vacant_land"
+            if not contract_dict.get("agent_phone"):
+                contract_dict["agent_phone"] = matched_lot_pre.get("agent_phone") or ""
+            if not contract_dict.get("title_company") or contract_dict.get("title_company") == "Title Insights":
+                contract_dict["title_company"] = "TBD"
+    result = await dispatch_pandadoc_contract(contract_dict, contract_type=effective_contract_type)
+    if isinstance(result, dict) and result.get("status") == "success":
+        matched_fixer = _find_fixer_for_email(payload.agent_id, {"address": payload.property_address})
+        if matched_fixer:
+            fixers = load_fixers()
+            target_fixer = next((f for f in fixers if f.get("id") == matched_fixer.get("id")), None)
+            if target_fixer:
+                heads_up_sms = lauren_engine.generate_pandadoc_heads_up_sms(target_fixer)
+                target_fixer["suggested_reply"] = heads_up_sms
+                target_fixer["current_node"] = "CONTRACT_SENT"
+                target_fixer["status"] = "CONTRACT_SENT"
+                target_fixer["last_interaction"] = time.strftime("%Y-%m-%d %H:%M:%S")
+                save_fixers(fixers)
+                result = dict(result)
+                result["fixer_updated"] = True
+                result["fixer_id"] = target_fixer.get("id")
+                result["pandadoc_heads_up_sms"] = heads_up_sms
+        else:
+            # Check if this PandaDoc dispatch is for a Lana vacant lot
+            lots = load_lots()
+            target_lot = next((l for l in lots if l.get("id") == payload.agent_id), None)
+            if target_lot:
+                heads_up_sms = lana_engine.generate_pandadoc_heads_up_sms(target_lot)
+                phone = (target_lot.get("agent_phone") or "").strip()
+                sms_res = None
+                if phone:
+                    sms_res = send_sms(phone=phone, message=heads_up_sms, agent_id=target_lot.get("id"), metadata={"desk": "LANA", "trigger": "pandadoc_heads_up"})
+                    target_lot.setdefault("messages", []).append({
+                        "direction": "OUTBOUND",
+                        "sender": "Lana",
+                        "text": heads_up_sms,
+                        "timestamp": time.strftime("%Y-%m-%d %H:%M:%S")
+                    })
+                target_lot["status"] = "CONTRACT_SENT"
+                target_lot["last_outbound_date"] = time.strftime("%Y-%m-%d %H:%M:%S")
+                save_lots(lots)
+                result = dict(result)
+                result["lot_updated"] = True
+                result["lot_id"] = target_lot.get("id")
+                result["pandadoc_heads_up_sms"] = heads_up_sms
+                result["sms_res"] = sms_res
+    return result
 
 @app.get("/api/outreach/history")
 def get_outreach_log():
@@ -912,17 +1739,41 @@ async def upload_csv_file(file: UploadFile = File(...)):
 # --- Lauren's On-Market Fixer Desk Endpoints ---
 
 @app.get("/api/fixers")
-def get_fixers_endpoint():
-    return load_fixers()
+def get_fixers_endpoint(status: Optional[str] = None):
+    fixers = load_fixers()
+    if status and status.strip():
+        target = status.strip().lower()
+        return [f for f in fixers if str(f.get("status") or "").strip().lower() == target]
+    return fixers
+
+@app.post("/api/fixers/{fixer_id}/status")
+def update_fixer_status_endpoint(fixer_id: str, req: UpdateFixerStatusRequest):
+    fixers = load_fixers()
+    fixer = next((f for f in fixers if f.get("id") == fixer_id), None)
+    if not fixer:
+        raise HTTPException(status_code=404, detail="Fixer listing not found")
+    fixer["status"] = req.status.strip()
+    if req.reason is not None:
+        fixer["needs_human_reason"] = req.reason.strip()
+    fixer["last_interaction"] = time.strftime("%Y-%m-%d %H:%M:%S")
+    save_fixers(fixers)
+    return {"status": "success", "fixer": fixer}
 
 @app.post("/api/fixers/ingest")
 def ingest_fixer_endpoint(req: IngestFixerRequest):
     fixers = load_fixers()
-    fixer_state = lauren_engine.get_initial_fixer_state(req.dict())
+    payload = req.dict()
+    fixer_state = lauren_engine.get_initial_fixer_state(payload)
     opening_hook = lauren_engine.generate_opening_hook(fixer_state)
     fixer_state["opening_hook"] = opening_hook
     fixer_state["suggested_reply"] = opening_hook
-    
+    if payload.get("photo_urls"):
+        fixer_state["photo_urls"] = [u for u in payload["photo_urls"] if isinstance(u, str) and u.startswith("http")][:8]
+    fixer_state["summary_for_outreach"] = str(payload.get("summary_for_outreach") or "").strip()
+    fixer_state["red_flags"] = list(payload.get("red_flags") or [])
+    if payload.get("status"):
+        fixer_state["status"] = str(payload["status"]).strip()
+
     # Prepend or update existing
     fixers = [f for f in fixers if f.get("address", "").lower() != req.address.lower()]
     fixers.insert(0, fixer_state)
@@ -931,6 +1782,19 @@ def ingest_fixer_endpoint(req: IngestFixerRequest):
 
 @app.post("/api/fixers/ingest-bulk")
 def ingest_bulk_fixers_endpoint(req: IngestBulkFixersRequest):
+    if req.auto_pipeline:
+        started = enqueue_intake_batch(req.listings, source=req.source or "extension")
+        return {
+            "status": "queued" if started else "busy",
+            "message": (
+                f"Queued {len(req.listings)} listings for Stage 1 Fixer Triage -> Stage 2 Auto-Underwriting."
+                if started
+                else "An intake pipeline batch is already running. Try again once it completes."
+            ),
+            "queued_count": len(req.listings) if started else 0,
+            "intake_status": get_intake_status(),
+        }
+
     fixers = load_fixers()
     existing_addrs = {f.get("address", "").lower() for f in fixers}
     added_count = 0
@@ -943,6 +1807,12 @@ def ingest_bulk_fixers_endpoint(req: IngestBulkFixersRequest):
         opening_hook = lauren_engine.generate_opening_hook(fixer_state)
         fixer_state["opening_hook"] = opening_hook
         fixer_state["suggested_reply"] = opening_hook
+        if isinstance(item.get("photo_urls"), list):
+            fixer_state["photo_urls"] = [u for u in item["photo_urls"] if isinstance(u, str) and u.startswith("http")][:8]
+        fixer_state["summary_for_outreach"] = str(item.get("summary_for_outreach") or "").strip()
+        fixer_state["red_flags"] = list(item.get("red_flags") or [])
+        if item.get("status"):
+            fixer_state["status"] = str(item["status"]).strip()
 
         if addr.lower() in existing_addrs:
             fixers = [f if f.get("address", "").lower() != addr.lower() else fixer_state for f in fixers]
@@ -960,19 +1830,98 @@ def ingest_bulk_fixers_endpoint(req: IngestBulkFixersRequest):
         "newly_added": added_count
     }
 
+# --- Intake Saved Searches & City Auto-Rotation Endpoints ---
+
+@app.get("/api/intake/saved-searches")
+def get_saved_searches_endpoint():
+    return load_saved_searches()
+
+@app.post("/api/intake/saved-searches")
+def add_saved_search_endpoint(req: AddSavedSearchRequest):
+    try:
+        cfg = add_saved_search(label=req.label, url=req.url, city=req.city or "")
+        return {"status": "success", "config": cfg}
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+
+@app.delete("/api/intake/saved-searches/{search_id}")
+def delete_saved_search_endpoint(search_id: str):
+    cfg = remove_saved_search(search_id)
+    return {"status": "success", "config": cfg}
+
+@app.post("/api/intake/schedule")
+def update_intake_schedule_endpoint(req: UpdateIntakeScheduleRequest):
+    cfg = update_schedule_settings(req.dict(exclude_none=True))
+    return {"status": "success", "config": cfg}
+
+@app.post("/api/intake/next-city")
+def pop_next_city_endpoint(advance: bool = True):
+    return pop_next_rotation_searches(advance=advance)
+
+@app.get("/api/intake/status")
+def get_intake_status_endpoint():
+    return get_intake_status()
+
 @app.post("/api/fixers/calculate-mao")
 def calculate_fixer_mao_endpoint(req: CalculateFixerMaoRequest):
     return calculate_trojan_horse_mao(
         arv=req.arv,
         sqft=req.sqft,
-        rehab_per_sqft=req.rehab_per_sqft or 40.0,
+        rehab_per_sqft=req.rehab_per_sqft if req.rehab_per_sqft is not None else 35.0,
         high_ticket_total=req.high_ticket_total or 0.0,
-        closing_cost_pct=req.closing_cost_pct or 0.02,
-        carrying_cost_pct=req.carrying_cost_pct or 0.02,
-        commission_pct=req.commission_pct or 0.05,
-        flipper_profit_pct=req.flipper_profit_pct or 0.15,
-        wholesale_fee=req.wholesale_fee or 0.0
+        closing_cost_pct=req.closing_cost_pct if req.closing_cost_pct is not None else 0.02,
+        carrying_cost_pct=req.carrying_cost_pct if req.carrying_cost_pct is not None else 0.02,
+        commission_pct=req.commission_pct if req.commission_pct is not None else 0.05,
+        flipper_profit_pct=req.flipper_profit_pct if req.flipper_profit_pct is not None else 0.15,
+        wholesale_fee=req.wholesale_fee if req.wholesale_fee is not None else 10000.0
     )
+
+@app.post("/api/fixers/{fixer_id}/apply-calculator")
+def apply_calculator_to_fixer_endpoint(fixer_id: str, req: CalculateFixerMaoRequest):
+    """
+    Runs John's 407-Flips-Calculator math and persists the adjusted underwriting
+    (ARV, rehab tier/rate, high ticket, Dispo Price/MAO, wholesale fee, contract Offer Price)
+    onto the fixer card (typically run after offer/LOI to adjust numbers for the contract).
+    """
+    fixers = load_fixers()
+    fixer = next((f for f in fixers if f.get("id") == fixer_id), None)
+    if not fixer:
+        raise HTTPException(status_code=404, detail="Fixer listing not found")
+
+    rehab_rate = req.rehab_per_sqft if req.rehab_per_sqft is not None else 35.0
+    ws_fee = req.wholesale_fee if req.wholesale_fee is not None else 10000.0
+    calc = calculate_trojan_horse_mao(
+        arv=req.arv,
+        sqft=req.sqft,
+        rehab_per_sqft=rehab_rate,
+        high_ticket_total=req.high_ticket_total or 0.0,
+        closing_cost_pct=req.closing_cost_pct if req.closing_cost_pct is not None else 0.02,
+        carrying_cost_pct=req.carrying_cost_pct if req.carrying_cost_pct is not None else 0.02,
+        commission_pct=req.commission_pct if req.commission_pct is not None else 0.05,
+        flipper_profit_pct=req.flipper_profit_pct if req.flipper_profit_pct is not None else 0.15,
+        wholesale_fee=ws_fee,
+    )
+    if "error" in calc:
+        raise HTTPException(status_code=400, detail=calc["error"])
+
+    existing_uw = fixer.get("underwriting") or {}
+    for preserve_key in ("comps", "completed_capex", "one_line_justification", "arv_below_as_is_flag", "sanity_warnings"):
+        if preserve_key in existing_uw:
+            calc[preserve_key] = existing_uw[preserve_key]
+    if req.rehab_tier:
+        calc["rehab_tier"] = req.rehab_tier
+
+    mao_val = calc["dispo_target"]
+    calc["clean_cash_offer"] = float(int((mao_val * 0.96 + 50.0) // 100) * 100)
+    calc["inspection_offer"] = mao_val
+    calc["terms_offer"] = float(int((req.arv * 0.68 + 50.0) // 100) * 100)
+
+    fixer["effective_arv"] = calc["arv"]
+    fixer["sqft"] = calc["sqft"]
+    fixer["underwriting"] = calc
+    fixer["last_interaction"] = time.strftime("%Y-%m-%d %H:%M:%S")
+    save_fixers(fixers)
+    return {"status": "success", "calc": calc, "fixer": fixer}
 
 @app.post("/api/fixers/{fixer_id}/send-sms")
 def send_fixer_sms_endpoint(fixer_id: str, req: SendFixerSmsRequest):
@@ -994,7 +1943,8 @@ def send_fixer_sms_endpoint(fixer_id: str, req: SendFixerSmsRequest):
         "sender": "Lauren",
         "text": msg
     })
-    fixer["status"] = "OUTREACH_SENT"
+    if fixer.get("status") not in ("OFFER_SENT", "FARBAR_SENT", "CONTRACT_SENT"):
+        fixer["status"] = "OUTREACH_SENT"
     fixer["last_interaction"] = time.strftime("%Y-%m-%d %H:%M:%S")
     save_fixers(fixers)
     return {"status": "success", "res": res, "fixer": fixer}
@@ -1040,67 +1990,26 @@ def send_fixer_standing_loi_endpoint(fixer_id: str):
     fixer = next((f for f in fixers if f.get("id") == fixer_id), None)
     if not fixer:
         raise HTTPException(status_code=404, detail="Fixer listing not found")
-    
-    agent_email = fixer.get("agent_email")
-    agent_name = fixer.get("agent_name", "Agent")
-    addr = fixer.get("address", "Property")
-    offer_val = fixer.get("underwriting", {}).get("offer_price") or 105000.0
-    
-    email_res = {"status": "skipped", "message": "No email on file"}
-    if agent_email:
-        subject = f"Official Cash Offer & Standing LOI: {addr} (Johnathan Roberts / 407 Flips)"
-        html = f"""
-        <div style="font-family: Arial, sans-serif; max-width: 650px; margin: 0 auto; color: #1e293b; line-height: 1.6;">
-            <div style="background-color: #0f172a; padding: 20px; border-radius: 12px 12px 0 0; color: #ffffff;">
-                <h2 style="margin: 0; font-size: 20px; color: #f59e0b;">407 FLIPS &bull; STANDING CASH OFFER &amp; LOI</h2>
-                <p style="margin: 4px 0 0 0; font-size: 13px; color: #94a3b8;">Property: {addr}</p>
-            </div>
-            <div style="padding: 24px; border: 1px solid #e2e8f0; border-top: none; border-radius: 0 0 12px 12px; background: #ffffff;">
-                <p>Hi {agent_name},</p>
-                <p>Thank you for connecting with Lauren on our acquisitions team. While we understand there is currently a pricing gap on <strong>{addr}</strong>, we would like to present this <strong>Official Standing Cash Offer</strong> for your records and your seller's consideration.</p>
-                
-                <div style="background: #f8fafc; border-left: 4px solid #10b981; padding: 16px; margin: 20px 0; border-radius: 4px;">
-                    <p style="margin: 0; font-size: 13px; color: #64748b;">PURCHASE PRICE (NET CASH TO SELLER):</p>
-                    <p style="margin: 4px 0; font-size: 26px; font-weight: bold; color: #0f172a;">${offer_val:,.0f} USD</p>
-                    <p style="margin: 4px 0 0 0; font-size: 12px; color: #10b981; font-weight: bold;">&bull; Zero Inspection Contingencies &bull; 14-Day Fast Close &bull; All Cash Funds Verified</p>
-                </div>
-                
-                <h4 style="color: #0f172a; margin-top: 20px;">Key Terms &amp; Commission Protection:</h4>
-                <ul style="padding-left: 20px; font-size: 13px; color: #334155;">
-                    <li><strong>Buyer Entity:</strong> Peak Investments LLC and/or Assigns (Johnathan Roberts)</li>
-                    <li><strong>Earnest Money Deposit (EMD):</strong> $2,500 deposited with Florida Title/Escrow within 3 days.</li>
-                    <li><strong>Listing Brokerage Commission:</strong> <strong>Full listing commission preserved and protected (Page 12 FAR/BAR compliant).</strong></li>
-                    <li><strong>Closing Date:</strong> On or before 14 days from mutual contract execution.</li>
-                    <li><strong>Standing Term:</strong> This offer remains open and valid for <strong>30 days</strong>. If the seller's timeline or circumstances change, or if a retail buyer's contract falls through, we are ready to execute immediately.</li>
-                </ul>
-                <p style="font-size: 13px; color: #64748b; margin-top: 24px;">Sincerely,<br><strong>Lauren &amp; Johnathan Roberts</strong><br>407 Flips / Peak Investments LLC<br>Direct: (407) 815-5043 | Email: john@407flips.com</p>
-            </div>
-        </div>
-        """
-        email_res = send_email(recipient_email=agent_email, subject=subject, html_body=html, agent_id=fixer_id)
 
     phone = fixer.get("agent_phone")
-    sms_res = {"status": "skipped", "message": "No phone"}
-    if phone:
-        agent_first = agent_name.split()[0]
-        sms_text = (
-            f"Hey {agent_first}, Lauren with 407 Flips! I just emailed over our official written standing cash offer (${offer_val:,.0f}) "
-            f"for {addr} with full commission protected. If the seller's timeline changes or another deal falls through, our offer stands!"
-        )
-        sms_res = send_sms(phone=phone, message=sms_text, agent_id=fixer_id)
-        if "messages" not in fixer: fixer["messages"] = []
-        fixer["messages"].append({
-            "timestamp": time.strftime("%Y-%m-%d %H:%M:%S"),
-            "direction": "OUTBOUND",
-            "sender": "Lauren",
-            "text": sms_text
-        })
+    if not phone:
+        return {"status": "error", "message": "No phone number available for listing agent"}
 
-    fixer["standing_loi_sent"] = True
-    fixer["status"] = "STANDING_LOI_SENT"
+    sms_text = lauren_engine.generate_loi_sms(fixer)
+    sms_res = send_sms(phone=phone, message=sms_text, agent_id=fixer_id)
+    if "messages" not in fixer: fixer["messages"] = []
+    fixer["messages"].append({
+        "timestamp": time.strftime("%Y-%m-%d %H:%M:%S"),
+        "direction": "OUTBOUND",
+        "sender": "Lauren",
+        "text": sms_text
+    })
+
+    if fixer.get("status") not in ("OFFER_SENT", "FARBAR_SENT", "CONTRACT_SENT"):
+        fixer["status"] = "OUTREACH_SENT"
     fixer["last_interaction"] = time.strftime("%Y-%m-%d %H:%M:%S")
     save_fixers(fixers)
-    return {"status": "success", "email_res": email_res, "sms_res": sms_res, "fixer": fixer}
+    return {"status": "success", "sms_text": sms_text, "sms_res": sms_res, "fixer": fixer}
 
 @app.post("/api/fixers/{fixer_id}/reset-flow")
 def reset_fixer_flow_endpoint(fixer_id: str):
@@ -1125,6 +2034,16 @@ def update_fixer_phone_endpoint(fixer_id: str, req: UpdateFixerPhoneRequest):
     if not fixer:
         raise HTTPException(status_code=404, detail="Fixer listing not found")
     fixer["agent_phone"] = req.phone.strip()
+    save_fixers(fixers)
+    return {"status": "success", "fixer": fixer}
+
+@app.post("/api/fixers/{fixer_id}/email")
+def update_fixer_email_endpoint(fixer_id: str, req: UpdateLotEmailRequest):
+    fixers = load_fixers()
+    fixer = next((f for f in fixers if f.get("id") == fixer_id), None)
+    if not fixer:
+        raise HTTPException(status_code=404, detail="Fixer listing not found")
+    fixer["agent_email"] = req.email.strip()
     save_fixers(fixers)
     return {"status": "success", "fixer": fixer}
 
@@ -1165,58 +2084,36 @@ def push_phone_endpoint(req: PushPhoneRequest):
             "matched_count": len(matched),
             "phone": clean_phone
         }
-    return {"status": "not_found", "message": f"Could not find matching fixer card for '{req.agent_name}'"}
 
-@app.post("/api/fixers/{fixer_id}/lookup-phone")
-def lookup_fixer_phone_endpoint(fixer_id: str):
-    from src.agent_phone_lookup import lookup_agent_contact
-    fixers = load_fixers()
-    fixer = next((f for f in fixers if f.get("id") == fixer_id), None)
-    if not fixer:
-        raise HTTPException(status_code=404, detail="Fixer listing not found")
-    
-    res = lookup_agent_contact(
-        agent_name=fixer.get("agent_name", ""),
-        brokerage=fixer.get("brokerage", ""),
-        city=fixer.get("city", "Florida"),
-        address=fixer.get("address", "")
-    )
-    if res.get("phone"):
-        fixer["agent_phone"] = res["phone"]
-        fixer["phone_lookup_source"] = "WEB_SKIP_TRACE"
-        save_fixers(fixers)
-        return {"status": "success", "phone": res["phone"], "fixer": fixer}
-    return {"status": "not_found", "message": f"No phone number found online for {fixer.get('agent_name', 'Agent')}", "candidates": res.get("candidates", [])}
+    # Also check Brooke's Realtor Network agents
+    for aid, a in data_manager.cached_agents.items():
+        a_name = (a.get("full_name") or "").lower()
+        if agent_tokens and all(token in a_name for token in agent_tokens):
+            data_manager.edit_agent(aid, {"phone": clean_phone, "phone_lookup_source": "GOOGLE_SEARCH_EXTENSION"})
+            return {
+                "status": "success",
+                "message": f"Attached {clean_phone} to {a.get('full_name')} (Brooke's Realtor Network)",
+                "matched_count": 1,
+                "phone": clean_phone
+            }
 
-@app.post("/api/fixers/lookup-all-phones")
-def lookup_all_fixer_phones_endpoint():
-    from src.agent_phone_lookup import batch_lookup_fixer_phones
-    fixers = load_fixers()
-    initial_phones = len([f for f in fixers if f.get("agent_phone")])
-    enriched = batch_lookup_fixer_phones(fixers)
-    new_phones = len([f for f in enriched if f.get("agent_phone")])
-    save_fixers(enriched)
-    found_count = new_phones - initial_phones
-    return {
-        "status": "success",
-        "message": f"Lookup complete! Found {found_count} new agent phone numbers ({new_phones} total ready).",
-        "found_count": found_count,
-        "total_with_phone": new_phones
-    }
+    return {"status": "not_found", "message": f"Could not find matching fixer card or agent for '{req.agent_name}'"}
 
 @app.delete("/api/fixers")
 @app.post("/api/fixers/clear")
 def clear_all_fixers_endpoint():
-    save_fixers([])
-    return {"status": "success", "message": "All fixer listings cleared from Lauren's Desk", "count": 0}
+    return clear_selected_desk("LAUREN")
 
 @app.delete("/api/fixers/{fixer_id}")
 def delete_fixer_endpoint(fixer_id: str):
+    from src.desk_reset import is_locked_test_record
     fixers = load_fixers()
-    initial_len = len(fixers)
-    fixers = [f for f in fixers if f.get("id") != fixer_id]
-    if len(fixers) == initial_len:
+    target = next((f for f in fixers if f.get("id") == fixer_id), None)
+    if not target:
         raise HTTPException(status_code=404, detail="Fixer not found")
+    if is_locked_test_record(target):
+        raise HTTPException(status_code=403, detail=f"{target.get('address') or fixer_id} is a locked test property and cannot be deleted.")
+    fixers = [f for f in fixers if f.get("id") != fixer_id]
     save_fixers(fixers)
     return {"status": "success", "message": f"Fixer {fixer_id} removed"}
 
@@ -1254,9 +2151,37 @@ def ingest_lana_lot_endpoint(req: IngestLotRequest):
     clean_addr = req.address.strip().lower()
     existing = next((l for l in lots if (l.get("address") or "").strip().lower() == clean_addr), None)
     if existing:
+        # Update missing URLs/photo without deleting or overwriting existing contact info
+        updated = False
+        if req.redfin_url and not (existing.get("redfin_url") or "").strip():
+            existing["redfin_url"] = req.redfin_url.strip()
+            updated = True
+        if req.photo_url and not (existing.get("photo_url") or "").strip():
+            existing["photo_url"] = req.photo_url.strip()
+            updated = True
+        if updated:
+            save_lots(lots)
         return {"status": "exists", "lot": existing, "message": "Lot already exists on Lana's desk"}
-    
+
     lot_state = lana_engine.get_initial_lot_state(req.dict())
+    # Pull Redfin listing details at import if redfin_url is present and photo/brokerage/agent is missing
+    if lot_state.get("redfin_url") and (
+        not lot_state.get("photo_url")
+        or lot_state.get("agent_name") in ("", "Listing Agent")
+        or lot_state.get("brokerage") in ("", "Local Realty")
+    ):
+        try:
+            from src.agent_phone_lookup import scrape_redfin_listings_batch
+            scraped = scrape_redfin_listings_batch([lot_state["redfin_url"]]).get(lot_state["redfin_url"]) or {}
+            if scraped.get("photo_url") and not lot_state.get("photo_url"):
+                lot_state["photo_url"] = scraped["photo_url"]
+            if scraped.get("agent_name") and lot_state.get("agent_name") in ("", "Listing Agent"):
+                lot_state["agent_name"] = scraped["agent_name"]
+            if scraped.get("brokerage") and lot_state.get("brokerage") in ("", "Local Realty"):
+                lot_state["brokerage"] = scraped["brokerage"]
+        except Exception:
+            pass
+
     lots.insert(0, lot_state)
     save_lots(lots)
     return {"status": "success", "lot": lot_state, "total_lots": len(lots)}
@@ -1289,7 +2214,9 @@ async def upload_lana_lots_csv_endpoint(request: Request, file: Optional[UploadF
     import csv, io
     reader = csv.DictReader(io.StringIO(text))
     added = 0
+    updated = 0
     filtered_out = 0
+    newly_added_lots = []
 
     for row in reader:
         addr = (
@@ -1304,8 +2231,7 @@ async def upload_lana_lots_csv_endpoint(request: Request, file: Optional[UploadF
             continue
 
         clean_addr = addr.lower()
-        if any((l.get("address") or "").strip().lower() == clean_addr for l in lots):
-            continue
+        existing_lot = next((l for l in lots if (l.get("address") or "").strip().lower() == clean_addr), None)
 
         prc_raw = str(
             row.get("price")
@@ -1480,18 +2406,57 @@ async def upload_lana_lots_csv_endpoint(request: Request, file: Optional[UploadF
             filtered_out += 1
             continue
 
+        if existing_lot is not None:
+            # Backfill missing URLs/photo/qualification on re-ingest without wiping saved contacts
+            changed = False
+            if redfin_url and not (existing_lot.get("redfin_url") or "").strip():
+                existing_lot["redfin_url"] = redfin_url
+                changed = True
+            if photo_url and not (existing_lot.get("photo_url") or "").strip():
+                existing_lot["photo_url"] = photo_url
+                changed = True
+            if not existing_lot.get("qualifies_infill"):
+                existing_lot["qualifies_infill"] = True
+                existing_lot["filter_notes"] = []
+                if existing_lot.get("status") == "FLAGGED_REVIEW":
+                    existing_lot["status"] = "QUALIFIED_DRAFT"
+                changed = True
+            if changed:
+                updated += 1
+            continue
+
         new_lot = lana_engine.get_initial_lot_state(lot_data)
         lots.append(new_lot)
+        newly_added_lots.append(new_lot)
         added += 1
+
+    # Pull Redfin listing details (agent name, brokerage, primary photo) for newly imported lots missing them
+    if newly_added_lots:
+        try:
+            from src.agent_phone_lookup import scrape_redfin_listings_batch
+            urls = [l["redfin_url"] for l in newly_added_lots if l.get("redfin_url") and (not l.get("photo_url") or l.get("brokerage") in ("", "Local Realty") or l.get("agent_name") in ("", "Listing Agent"))]
+            if urls:
+                scraped_map = scrape_redfin_listings_batch(urls)
+                for l in newly_added_lots:
+                    sc = scraped_map.get(l.get("redfin_url", "")) or {}
+                    if sc.get("photo_url") and not l.get("photo_url"):
+                        l["photo_url"] = sc["photo_url"]
+                    if sc.get("agent_name") and l.get("agent_name") in ("", "Listing Agent"):
+                        l["agent_name"] = sc["agent_name"]
+                    if sc.get("brokerage") and l.get("brokerage") in ("", "Local Realty"):
+                        l["brokerage"] = sc["brokerage"]
+        except Exception:
+            pass
 
     save_lots(lots)
     return {
         "status": "success",
         "added_count": added,
+        "updated_count": updated,
         "ingested": added,
         "filtered_out": filtered_out,
         "total_lots": len(lots),
-        "message": f"Successfully ingested {added} infill lots ({filtered_out} filtered out)."
+        "message": f"Successfully ingested {added} infill lots ({updated} updated, {filtered_out} filtered out)."
     }
 
 @app.get("/api/lana/lots/{lot_id}")
@@ -1508,9 +2473,63 @@ def underwrite_lana_lot_endpoint(lot_id: str, req: UnderwriteLotRequest):
     lot = next((l for l in lots if l.get("id") == lot_id), None)
     if not lot:
         raise HTTPException(status_code=404, detail="Lot not found")
-    
+
+    list_price = float(lot.get("list_price") or 100000.0)
+    if req.land_comp_value is not None and req.land_comp_value > 0:
+        existing_uw = dict(lot.get("underwriting") or {})
+        land_val = round(float(req.land_comp_value), 2)
+        max_pay_pct = float(req.max_payable_pct if req.max_payable_pct is not None else 75.0)
+        offer_comp_pct = float(req.offer_comp_pct if req.offer_comp_pct is not None else 65.0)
+        list_cap_pct = float(req.list_cap_pct if req.list_cap_pct is not None else 60.0)
+
+        max_payable = round(land_val * (max_pay_pct / 100.0), -2)
+        offer_list_cap = round(list_price * (list_cap_pct / 100.0), -2)
+        offer_comp = round(land_val * (offer_comp_pct / 100.0), -2)
+        offer_price = float(max(10000.0, min(offer_list_cap, offer_comp)))
+        discount_pct = round((1.0 - (offer_price / list_price)) * 100.0, 1) if list_price > 0 else 40.0
+        spread_dollars = round(list_price - offer_price, 2)
+        required_min_spread = min(40000.0, list_price * 0.35) if list_price < 100000 else 40000.0
+        passes_spread_gate = spread_dollars >= required_min_spread
+        passes_send_rule = (offer_price <= max_payable) and passes_spread_gate
+        pass_label = "PASSES" if passes_send_rule else "DOES NOT PASS SPREAD/MAX GATE"
+
+        existing_uw.update({
+            "list_price": round(list_price, 2),
+            "land_comp_value": land_val,
+            "finished_newbuild_value": land_val,
+            "max_payable_pct": max_pay_pct,
+            "offer_comp_pct": offer_comp_pct,
+            "list_cap_pct": list_cap_pct,
+            "max_payable": max_payable,
+            "offer_price": offer_price,
+            "target_offer": offer_price,
+            "discount_pct": discount_pct,
+            "variance": round(max_payable - offer_price, 2),
+            "spread_dollars": spread_dollars,
+            "passes_spread_gate": passes_spread_gate,
+            "spread_deficit": round(max(0.0, offer_price - max_payable), 2),
+            "passes_send_rule": passes_send_rule,
+            "can_send_loi": passes_send_rule,
+            "no_comps_flag": False,
+            "pricing_rule": "LOCAL_LAND_COMPS_MANUAL",
+            "comp_source": existing_uw.get("comp_source") or "LOCAL_LAND_COMPS",
+            "math_explanation": (
+                f"Sold vacant lot value: ${land_val:,.0f}. "
+                f"Max Payable ({max_pay_pct:.0f}%): ${max_payable:,.0f}. "
+                f"Opening Offer (min of {list_cap_pct:.0f}% list ${offer_list_cap:,.0f}, "
+                f"{offer_comp_pct:.0f}% comp ${offer_comp:,.0f}): ${offer_price:,.0f} ({pass_label})."
+            ),
+        })
+        lot["underwriting"] = existing_uw
+        lot["no_comps_hold"] = False
+        lot["hold_reason"] = None
+        if lot.get("status") == "HOLD_NO_COMPS":
+            lot["status"] = "QUALIFIED_DRAFT"
+        save_lots(lots)
+        return {"status": "success", "underwriting": existing_uw, "lot": lot}
+
     uw = calculate_residual_land_value(
-        list_price=float(lot.get("list_price") or 100000.0),
+        list_price=list_price,
         county=lot.get("county", "ORANGE"),
         neighborhood_code=lot.get("neighborhood_code"),
         market_area=lot.get("market_area"),
@@ -1523,6 +2542,68 @@ def underwrite_lana_lot_endpoint(lot_id: str, req: UnderwriteLotRequest):
     lot["planned_sqft"] = req.planned_sqft
     save_lots(lots)
     return {"status": "success", "underwriting": uw, "lot": lot}
+
+@app.post("/api/lana/lots/{lot_id}/get-comps")
+def get_lana_lot_comps_endpoint(lot_id: str):
+    """
+    Fetch local sold new-build comps around a single Lana lot (same ZIP & nearby streets,
+    last 12 months), take the median of the best 3 as finished new home value, re-run
+    residual underwriting (keeping 60% offer, existing planned sqft/build cost, 18% profit,
+    4% fees), and persist the result & comp table back onto that lot record only.
+    If fewer than 3 comps exist, flags the lot as no comps / probably no buyers and holds it.
+    """
+    lots = load_lots()
+    lot = next((l for l in lots if l.get("id") == lot_id), None)
+    if not lot:
+        raise HTTPException(status_code=404, detail="Lot not found on Lana Desk")
+
+    try:
+        result = run_lot_comps_underwriting(lot)
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Get Comps failed: {exc}")
+
+    uw = result["underwriting"]
+    lot["underwriting"] = uw
+    if uw.get("planned_sqft") is not None:
+        lot["planned_sqft"] = uw["planned_sqft"]
+    lot["comps_underwriting"] = {
+        "land_comp_value": uw.get("land_comp_value", 0.0),
+        "finished_newbuild_value": uw.get("finished_newbuild_value", 0.0),
+        "max_payable": uw["max_payable"],
+        "offer_price": uw["offer_price"],
+        "passes_send_rule": uw["passes_send_rule"],
+        "comp_source": uw["comp_source"],
+        "comp_source_label": uw["comp_source_label"],
+        "comps": uw["comps"],
+        "comps_count": uw["comps_count"],
+        "total_land_comps_found": uw.get("total_land_comps_found", 0),
+        "total_newbuild_comps_found": uw.get("total_newbuild_comps_found", 0),
+        "neighbor_houses_count": uw.get("neighbor_houses_count"),
+        "has_neighbors": uw.get("has_neighbors"),
+        "no_neighbors_flag": uw.get("no_neighbors_flag", False),
+        "no_comps_flag": uw["no_comps_flag"],
+        "hold_reason": uw["hold_reason"],
+        "math_explanation": uw["math_explanation"],
+        "updated_at": result["updated_at"],
+    }
+    if result.get("subject_lat") is not None and result.get("subject_lng") is not None:
+        lot["lat"] = result["subject_lat"]
+        lot["lng"] = result["subject_lng"]
+
+    if result["no_comps_hold"]:
+        lot["no_comps_hold"] = True
+        lot["hold_reason"] = result["hold_reason"]
+        lot["status"] = "HOLD_NO_COMPS"
+    else:
+        lot["no_comps_hold"] = False
+        lot["hold_reason"] = None
+        if lot.get("status") == "HOLD_NO_COMPS":
+            lot["status"] = "QUALIFIED_DRAFT" if lot.get("qualifies_infill", True) else "FLAGGED_REVIEW"
+
+    save_lots(lots)
+    return {"status": "success", "lot": lot, "underwriting": uw, "comps_underwriting": lot["comps_underwriting"]}
 
 @app.post("/api/lana/lots/{lot_id}/send-sms")
 def send_lana_sms_endpoint(lot_id: str, req: SendLotSmsRequest):
@@ -1561,87 +2642,56 @@ def send_lana_loi_email_endpoint(lot_id: str, req: SendLotLoiEmailRequest):
     if not lot:
         raise HTTPException(status_code=404, detail="Lot not found")
     
-    agent_email = req.recipient_email or lot.get("agent_email")
-    if not agent_email:
-        raise HTTPException(status_code=400, detail="No agent email on file for written LOI dispatch")
+    agent_email = (req.recipient_email or lot.get("agent_email") or "").strip()
+    if not agent_email or "@" not in agent_email:
+        raise HTTPException(status_code=400, detail="No valid agent email on file for LOI dispatch")
     
     uw = lot.get("underwriting") or {}
     offer_val = float(req.custom_offer or uw.get("offer_price") or uw.get("target_offer") or (lot.get("list_price", 100000.0) * 0.60))
-    addr = lot.get("address", "Property")
-    agent_name = lot.get("agent_name", "Listing Agent")
-    close_days = req.close_days or 21
-    
-    finished_val = float(uw.get("finished_newbuild_value") or 450000.0)
-    build_cost_psf = float(uw.get("build_cost_psf") or 165.0)
-    planned_sqft = float(uw.get("planned_sqft") or 2000.0)
-    total_build_cost = float(uw.get("total_build_cost") or (build_cost_psf * planned_sqft))
-    builder_margin_pct = float(uw.get("builder_profit_pct") or 18.0)
-    max_payable = float(uw.get("max_payable") or offer_val)
+    close_days = int(req.close_days or lot.get("close_days") or 30)
 
-    subject = f"Official Builder Cash Offer & Written LOI: {addr} (Johnathan Roberts / Builder Network)"
-    html = f"""
-    <div style="font-family: Arial, sans-serif; max-width: 650px; margin: 0 auto; color: #1e293b; line-height: 1.6;">
-        <div style="background-color: #0f172a; padding: 22px; border-radius: 12px 12px 0 0; color: #ffffff;">
-            <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: #38bdf8; font-weight: bold;">
-                PEAK INVESTMENTS &bull; INFILL BUILDER NETWORK
-            </div>
-            <h2 style="margin: 6px 0 0 0; font-size: 20px; font-weight: bold; color: #f8fafc;">
-                Letter of Intent: Cash Infill Land Acquisition
-            </h2>
-        </div>
-        <div style="padding: 24px; border: 1px solid #e2e8f0; border-top: none; border-radius: 0 0 12px 12px; background: #ffffff;">
-            <p>Dear {agent_name},</p>
-            <p>Thank you for connecting with Lana on our acquisitions team regarding <strong>{addr}</strong>. On behalf of Johnathan Roberts and our residential building network, we are pleased to submit this formal <strong>Letter of Intent (LOI)</strong> to purchase the subject vacant parcel under the following terms:</p>
-            
-            <div style="background: #f8fafc; border-left: 4px solid #10b981; padding: 18px; margin: 20px 0; border-radius: 6px;">
-                <p style="margin: 0; font-size: 12px; color: #64748b; font-weight: bold; text-transform: uppercase;">PURCHASE PRICE (NET CASH TO SELLER):</p>
-                <p style="margin: 4px 0; font-size: 28px; font-weight: 800; color: #0f172a;">${offer_val:,.0f} USD</p>
-                <p style="margin: 6px 0 0 0; font-size: 12px; color: #10b981; font-weight: bold;">
-                    &bull; All-Cash Verified Funds &bull; {close_days}-Day Fast Close &bull; Zero Financing Contingency
-                </p>
-            </div>
+    subject, html = lana_engine.generate_loi_email(
+        lot,
+        offer_override=offer_val,
+        close_days=close_days,
+        inspection_days=14,
+        acceptance_days=3,
+    )
+    email_res = send_email(
+        recipient_email=agent_email,
+        subject=subject,
+        html_body=html,
+        agent_id=lot_id,
+        metadata={
+            "desk": "LANA",
+            "template": "lana_loi_offer",
+            "address": lot.get("address", ""),
+            "offer_amount": offer_val,
+            "close_days": close_days,
+            "inspection_days": 14,
+            "emd": 2500,
+        },
+    )
 
-            <h4 style="margin: 18px 0 8px 0; color: #0f172a; font-size: 14px;">Summary of Terms:</h4>
-            <table style="width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 20px;">
-                <tr style="border-bottom: 1px solid #f1f5f9;"><td style="padding: 8px 0; color: #64748b;">Buyer:</td><td style="padding: 8px 0; font-weight: bold;">Peak Investments LLC / Assigns</td></tr>
-                <tr style="border-bottom: 1px solid #f1f5f9;"><td style="padding: 8px 0; color: #64748b;">Property:</td><td style="padding: 8px 0; font-weight: bold;">{addr}</td></tr>
-                <tr style="border-bottom: 1px solid #f1f5f9;"><td style="padding: 8px 0; color: #64748b;">Earnest Money:</td><td style="padding: 8px 0; font-weight: bold;">$2,500 deposited with Title Company upon contract</td></tr>
-                <tr style="border-bottom: 1px solid #f1f5f9;"><td style="padding: 8px 0; color: #64748b;">Feasibility / Study:</td><td style="padding: 8px 0; font-weight: bold;">14 Days (utilities & survey verification)</td></tr>
-                <tr style="border-bottom: 1px solid #f1f5f9;"><td style="padding: 8px 0; color: #64748b;">Closing Date:</td><td style="padding: 8px 0; font-weight: bold;">{close_days} Days from Effective Date</td></tr>
-                <tr style="border-bottom: 1px solid #f1f5f9;"><td style="padding: 8px 0; color: #64748b;">Commission:</td><td style="padding: 8px 0; font-weight: bold; color: #2563eb;">Full Listing Commission Protected</td></tr>
-            </table>
+    if not isinstance(email_res, dict) or email_res.get("status") != "success":
+        return {
+            "status": "error",
+            "message": (email_res.get("message") if isinstance(email_res, dict) else "Failed to send LOI email."),
+            "email_res": email_res,
+            "sms_res": None,
+            "lot": lot,
+        }
 
-            <h4 style="margin: 18px 0 8px 0; color: #0f172a; font-size: 14px;">Infill Residual Underwriting Basis:</h4>
-            <div style="background: #f1f5f9; padding: 14px; border-radius: 6px; font-size: 12px; color: #475569; margin-bottom: 20px;">
-                Our offer is pegged directly to current construction permit metrics: Finished new construction resale target: <strong>${finished_val:,.0f}</strong>. Structure cost basis: <strong>${build_cost_psf:.0f}/sqft</strong> for a <strong>{planned_sqft:,.0f} sqft</strong> home (<strong>${total_build_cost:,.0f}</strong>), allowing for client's standard <strong>{builder_margin_pct:.0f}%</strong> builder margin and holding/closing fees, supporting a maximum allowable land basis of <strong>${max_payable:,.0f}</strong>.
-            </div>
-
-            <p style="font-size: 12px; color: #64748b;">This Letter of Intent shall remain open for acceptance for 5 business days from the date hereof.</p>
-
-            <p style="font-size: 13px; color: #64748b; margin-top: 24px;">
-                Sincerely,<br>
-                <strong>Lana &amp; Johnathan Roberts</strong><br>
-                Peak Investments Builder Network<br>
-                Direct: (407) 815-5043 | Email: john@407flips.com
-            </p>
-        </div>
-    </div>
-    """
-    email_res = send_email(recipient_email=agent_email, subject=subject, html_body=html, agent_id=lot_id)
-
+    # Only fire heads-up SMS after SMTP2GO confirms the email succeeded
     phone = (lot.get("agent_phone") or "").strip()
     sms_res = None
+    heads_up_sms = lana_engine.generate_loi_heads_up_sms(lot, offer_override=offer_val)
     if phone:
-        agent_first = agent_name.split()[0].title()
-        sms_text = (
-            f"Hi {agent_first}, Lana here. Just emailed our formal written LOI at ${offer_val:,.0f} cash "
-            f"for {addr} with full commission protected. Valid for 5 business days. Please let me know once reviewed!"
-        )
-        sms_res = send_sms(phone=phone, message=sms_text, agent_id=lot_id)
+        sms_res = send_sms(phone=phone, message=heads_up_sms, agent_id=lot_id, metadata={"desk": "LANA", "trigger": "loi_heads_up"})
         lot.setdefault("messages", []).append({
             "direction": "OUTBOUND",
             "sender": "Lana",
-            "text": sms_text,
+            "text": heads_up_sms,
             "timestamp": time.strftime("%Y-%m-%d %H:%M:%S")
         })
 
@@ -1650,7 +2700,13 @@ def send_lana_loi_email_endpoint(lot_id: str, req: SendLotLoiEmailRequest):
     lot["last_outbound_date"] = time.strftime("%Y-%m-%d %H:%M:%S")
     save_lots(lots)
 
-    return {"status": "success", "email_res": email_res, "sms_res": sms_res, "lot": lot}
+    return {
+        "status": "success",
+        "email_res": email_res,
+        "sms_res": sms_res,
+        "loi_heads_up_sms": heads_up_sms,
+        "lot": lot,
+    }
 
 @app.post("/api/lana/lots/{lot_id}/send-loi-sms")
 def send_lana_loi_sms_endpoint(lot_id: str, req: SendLotSmsRequest):
@@ -1713,64 +2769,33 @@ def update_lana_lot_phone_endpoint(lot_id: str, req: UpdateLotPhoneRequest):
     save_lots(lots)
     return {"status": "success", "lot": lot}
 
-@app.post("/api/lana/lots/{lot_id}/lookup-phone")
-def lookup_lana_lot_phone_endpoint(lot_id: str):
-    from src.agent_phone_lookup import lookup_single_lot_contact
+@app.post("/api/lana/lots/{lot_id}/email")
+def update_lana_lot_email_endpoint(lot_id: str, req: UpdateLotEmailRequest):
     lots = load_lots()
     lot = next((l for l in lots if l.get("id") == lot_id), None)
     if not lot:
         raise HTTPException(status_code=404, detail="Lot not found")
-    
-    enriched_lot = lookup_single_lot_contact(lot)
+    lot["agent_email"] = req.email.strip()
     save_lots(lots)
-    
-    phone = enriched_lot.get("agent_phone")
-    if phone:
-        return {
-            "status": "success",
-            "phone": phone,
-            "photo_url": enriched_lot.get("photo_url"),
-            "agent_name": enriched_lot.get("agent_name"),
-            "brokerage": enriched_lot.get("brokerage"),
-            "lot": enriched_lot
-        }
-    return {
-        "status": "not_found",
-        "message": f"No phone number found online for {enriched_lot.get('agent_name', 'Agent')}",
-        "lot": enriched_lot
-    }
-
-@app.post("/api/lana/lots/lookup-all-phones")
-def lookup_all_lana_lot_phones_endpoint():
-    from src.agent_phone_lookup import batch_lookup_lot_phones
-    lots = load_lots()
-    initial_phones = len([l for l in lots if l.get("agent_phone")])
-    enriched = batch_lookup_lot_phones(lots)
-    new_phones = len([l for l in enriched if l.get("agent_phone")])
-    save_lots(enriched)
-    found_count = new_phones - initial_phones
-    return {
-        "status": "success",
-        "message": f"Lookup complete! Found {found_count} new agent phone numbers ({new_phones} total ready).",
-        "found_count": found_count,
-        "total_with_phone": new_phones
-    }
+    return {"status": "success", "lot": lot}
 
 @app.delete("/api/lana/lots/{lot_id}")
 def delete_lana_lot_endpoint(lot_id: str):
+    from src.desk_reset import is_locked_test_record
     lots = load_lots()
-    initial_len = len(lots)
-    lots = [l for l in lots if l.get("id") != lot_id]
-    if len(lots) == initial_len:
+    target = next((l for l in lots if l.get("id") == lot_id), None)
+    if not target:
         raise HTTPException(status_code=404, detail="Lot not found")
+    if is_locked_test_record(target):
+        raise HTTPException(status_code=403, detail=f"{target.get('address') or lot_id} is a locked test property and cannot be deleted.")
+    lots = [l for l in lots if l.get("id") != lot_id]
     save_lots(lots)
     return {"status": "success", "message": f"Lot {lot_id} removed"}
 
 @app.delete("/api/lana/lots")
 @app.post("/api/lana/lots/clear")
 def clear_all_lana_lots_endpoint():
-    save_lots([])
-    return {"status": "success", "message": "All lots cleared from Lana's Desk", "count": 0}
+    return clear_selected_desk("LANA")
 
 @app.post("/api/lana/run-friday-sequence")
 def run_lana_friday_sequence_endpoint():

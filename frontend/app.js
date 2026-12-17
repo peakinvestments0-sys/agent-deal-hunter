@@ -7,7 +7,7 @@ let searchQuery = "";
 let selectedAgent = null;
 let currentHudData = null;
 
-let currentDesk = "BROOKE";
+let currentDesk = "LAUREN";
 let allFixers = [];
 let filteredFixers = [];
 
@@ -45,14 +45,14 @@ function resolveSpintax(text) {
 }
 
 const BROOKE_ICEBREAKER_VARIATIONS = [
-  // Angle 1: Local Renovation Buyer (carrier-safe, <160 chars)
-  "{Hey|Hi} {Agent_FirstName}, Brooke here. We buy 2 to 3 fixer projects a month in {City}. Got anything beat up that will not qualify for traditional retail buyers?",
+  // Angle 1: 2-Step Curiosity Hook (Default Initial Text)
+  "{Hey|Hi} {Agent_FirstName}, can you help me buy a house in {City}?",
   
-  // Angle 2: Pattern Interrupt / Roughest Property (carrier-safe, <160 chars)
-  "{Hey|Hi} {Agent_FirstName}, quick question. What is the roughest property you have seen lately that never made it to MLS? Looking for our next flip in {City}.",
+  // Angle 2: 2-Step Curiosity Direct
+  "{Hey|Hi} {Agent_FirstName}, can you help me buy a house?",
   
-  // Angle 3: Pipeline Pocket Inquirer (carrier-safe, <160 chars)
-  "{Hi|Hey} {Agent_FirstName}, saw your listing on {Listing_Address}. Do you have any off market fixers coming down the pipeline before they hit the MLS?"
+  // Angle 3: 2-Step Curiosity Taking Buyers
+  "{Hey|Hi} {Agent_FirstName}, are you taking on any new buyers in {City} right now?"
 ];
 
 function getRandomBrookeIcebreaker() {
@@ -62,14 +62,33 @@ function getRandomBrookeIcebreaker() {
 
 const SMS_TEMPLATES = {
   icebreaker: BROOKE_ICEBREAKER_VARIATIONS[0],
-  double_comm: "Hi {Agent_FirstName}, its Brooke. Our fund is looking to place capital on 2 or 3 as is properties in {City} this month. If you have any sellers needing a quick cash close or pre MLS sale, we will gladly let you keep the full commission or double end it. Got anything coming up?",
-  checkin: "Hey {Agent_FirstName}, Brooke checking in for the month! Any new off market deals, fixer opportunities, or listings that fell out of contract recently in {City}? Ready to write clean cash offers with zero contingencies.",
-  backup_offer: "Hey {Agent_FirstName}, Brooke here regarding {Listing_Address}. If the seller wants a firm cash backup offer with zero inspection hassle and a 10 day close, let me know where we need to be on price.",
-  loi_offer: "Hey {Agent_FirstName}, I ran the numbers on {Listing_Address}.\nWith fully renovated comps around ${ARV} and roughly ${Repairs} in needed work, John is at ${Offer_Amount} cash, as is.\nTerms:\nCash offer, as is\nBuyer pays all closing costs\nNo buyers agent commission needed\nEMD: 1%\n5 day inspection period\nClose on your sellers timeline\nPlease present this to the seller and let us know. Once I hear from you, we can send over the contract to get things moving.\n\nJohnathan Roberts"
+  fixer_opener: "Its Brooke. Looking for fixer projects in {City}, {already saw everything on mls|mls is slim}. {Got anything coming up?|Do you have any pocket listings?}",
+  double_comm: "Brooke here. Looking for fixer properties in {City}. {Got anything coming up?|Do you have any pocket listings?}",
+  checkin: "Brooke checking in. Any new fixer opportunities or listings that fell out of contract recently in {City}?",
+  backup_offer: "Brooke here regarding {Listing_Address}. If the seller wants a firm backup offer with zero inspection hassle, let me know where we need to be on price.",
+  loi_offer: "I ran the numbers on {Listing_Address}.\nWith fully renovated comps around ${ARV} and roughly ${Repairs} in needed work, our offer is at ${Offer_Amount} as is.\nTerms:\nAs is purchase\nBuyer pays all closing costs\nNo buyers agent commission needed\nEMD: 1%\n7 day inspection period\nClosing: 21 days or sooner\nPlease present this to the seller and let us know. Once I hear from you, we can send over the contract to get things moving."
 };
 
-const EMAIL_TEMPLATES = {
+const LAUREN_EMAIL_TEMPLATES = {
+  loi_offer: {
+    label: "1. 📝 Official Cash LOI Proposal (ARV & Rehab Breakdown)",
+    subject: "Offer on {Street_Address}",
+    body: `<p>Hello {Agent_FirstName},</p>
+<p>Thanks for chatting with Lauren about {Street_Address}. I ran the numbers and put together a cash offer for you to share with the seller.</p>
+<p>With renovated comps around \${ARV} and about \${Repairs} in needed work, I can be at \${Offer_Amount} cash, as is. I attached the comp report so you can see how I got there.</p>
+<p>It's 1% EMD, {Inspection_Days} day inspection, and closing in {Closing_Timeline}. I cover closing costs, and since I'm unrepresented you keep both sides and the full commission. The offer is good for {Acceptance_Days} days.</p>
+<p>Let me know what the seller thinks, and if it works I'll get a contract right over.</p>
+<p>Thanks,<br>
+Johnathan Roberts<br>
+john@407flips.com<br>
+(407) 815-5043<br>
+407flips.com</p>`
+  }
+};
+
+const BROOKE_EMAIL_TEMPLATES = {
   pocket_hunt: {
+    label: "1. 💼 Off-Market & Pre-MLS Inventory Inquiry",
     subject: "Off-Market Fixers & Upcoming Listings in {City} (Cash Buyer - Commission Protected)",
     body: `<p>Hi {Agent_FirstName},</p>
 <p>I noticed your active listing over at <strong>{Listing_Address}</strong>—great work in the area.</p>
@@ -90,6 +109,7 @@ const EMAIL_TEMPLATES = {
 (407) 815-5043</p>`
   },
   backup_offer: {
+    label: "2. ⚡ Direct As-Is Cash Backup Offer",
     subject: "Backup Cash Offer / Fast Close for {Listing_Address}",
     body: `<p>Hi {Agent_FirstName},</p>
 <p>I’m reaching out regarding your active listing at <strong>{Listing_Address}</strong>.</p>
@@ -107,30 +127,33 @@ const EMAIL_TEMPLATES = {
 (407) 815-5043</p>`
   },
   loi_offer: {
-    subject: "Official Cash LOI Proposal - {Listing_Address}",
+    label: "3. 📝 Official Cash LOI Proposal (ARV & Rehab Breakdown)",
+    subject: "Offer on {Street_Address}",
     body: `<p>Hi {Agent_FirstName},</p>
-<p>I have reviewed the property at <strong>{Listing_Address}</strong>, including the listing information and the condition details you provided.</p>
-<p>With fully renovated comps around <strong>\${ARV}</strong> and roughly <strong>\${Repairs}</strong> in needed work, I’m at <strong>\${Offer_Amount} cash, as-is</strong>.</p>
+<p>I have reviewed the property at {Listing_Address}, including the listing information and the condition details you provided.</p>
+<p>With fully renovated comps around \${ARV} and roughly \${Repairs} in needed work, I’m at \${Offer_Amount} cash, as-is.</p>
 <p>Here are the proposed terms:</p>
 <ul>
   <li><strong>Cash purchase</strong></li>
   <li><strong>Property purchased as-is;</strong> seller to make no repairs</li>
   <li><strong>Buyer to pay closing costs</strong></li>
-  <li><strong>Brokerage Commission:</strong> No buyers agent needed</li>
+  <li><strong>Brokerage Commission:</strong> No buyer's agent, you keep both sides, full commission</li>
   <li><strong>Earnest money deposit:</strong> 1%</li>
-  <li><strong>Inspection period:</strong> 5 days with reasonable access for inspection/walkthrough</li>
-  <li><strong>Closing:</strong> Sellers preferred timeline</li>
-  <li><strong>LOI expiration or acceptance deadline:</strong> 3 days</li>
+  <li><strong>Inspection period:</strong> 7 days with reasonable access for inspection/walkthrough</li>
+  <li><strong>Closing:</strong> 21 days or sooner</li>
+  <li><strong>Offer expiration / acceptance deadline:</strong> 2 days</li>
   <li><strong>Special terms:</strong> None</li>
 </ul>
-<p>Please present this offer to the seller. If the seller is interested in moving forward, I will promptly prepare and send the purchase agreement.</p>
+<p>Please present this offer to the seller. Once accepted, I'll send a contract over.</p>
 <p>Thanks,<br>
 <strong>Johnathan Roberts</strong><br>
-407 Flips co.<br>
 <a href="mailto:john@407flips.com" style="color: #0284c7; text-decoration: underline;">john@407flips.com</a><br>
+(407) 815-5043<br>
 <a href="https://407flips.com" target="_blank" style="color: #0284c7; text-decoration: underline;">407flips.com</a></p>`
   }
 };
+
+const EMAIL_TEMPLATES = BROOKE_EMAIL_TEMPLATES;
 
 // Initialize Application
 document.addEventListener("DOMContentLoaded", () => {
@@ -143,6 +166,8 @@ async function initApp() {
   await loadSettings();
   await loadAgents();
   await loadFixers();
+  if (typeof loadLots === "function") await loadLots();
+  switchDesk("LAUREN");
   await pollDripStatus();
 
   // Live polling for inbound SMS replies, stats, and drip queue updates
@@ -1495,10 +1520,24 @@ function renderAgentTable(agents) {
 
         <!-- Contact Info -->
         <td class="py-3.5 px-4">
-          <div class="font-mono text-emerald-400 text-xs font-semibold flex items-center gap-1.5">
-            <span>📞</span>
-            <a href="tel:${a.phone}" class="hover:underline">${a.phone || "No Phone"}</a>
-          </div>
+          ${a.phone ? `
+            <div class="font-mono text-emerald-400 text-xs font-semibold flex items-center gap-1.5">
+              <span>📞</span>
+              <a href="tel:${a.phone}" class="hover:underline">${a.phone}</a>
+            </div>
+          ` : `
+            <div class="space-y-1">
+              <span class="text-rose-400 italic font-mono text-[11px] block">Missing Phone</span>
+              <div class="flex items-center gap-1 flex-wrap">
+                <button type="button" onclick="quickEditAgentPhone('${a.agent_id}')" class="px-2 py-0.5 rounded-md bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 text-[10px] font-bold transition flex items-center gap-1 cursor-pointer" title="Manually type agent phone">
+                  <span>✏️ + Add</span>
+                </button>
+                <a href="https://www.google.com/search?q=${encodeURIComponent((a.full_name || '') + ' ' + (a.brokerage || '') + ' ' + (a.primary_city || '') + ' FL realtor phone number')}" target="_blank" class="text-[10px] text-slate-400 hover:text-amber-300 underline ml-1" title="Search Google directly">
+                  Google ↗
+                </a>
+              </div>
+            </div>
+          `}
           <div class="font-mono text-cyan-400 text-[11px] mt-0.5 flex items-center gap-1.5">
             <span>✉️</span>
             <a href="mailto:${a.email}" class="hover:underline truncate max-w-[180px]">${a.email || "No Email"}</a>
@@ -1603,6 +1642,12 @@ function renderAgentTable(agents) {
               📞 HUD
             </button>
 
+            <!-- 407flips Underwriting Button -->
+            <button type="button" onclick="openUnderwrite407FlipsForBrooke('${a.agent_id}')" class="px-2 py-1 rounded-lg bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 text-slate-950 border border-amber-400/50 shadow-sm transition cursor-pointer font-black text-xs flex items-center gap-1" title="Generate 407flips Underwriting Report &amp; 3-Tier Offer (8-Point Audit + 4-Point Triggers)">
+              <span>407</span>
+              <span>Audit</span>
+            </button>
+
             <!-- LOI Deal Analyzer Button -->
             <button type="button" onclick="openLoiAnalyzer('${a.agent_id}')" class="p-1.5 rounded-lg bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-300 border border-indigo-500/20 transition cursor-pointer font-bold text-xs" title="Analyze Deal &amp; Draft Cash LOI">
               📊 LOI
@@ -1700,6 +1745,7 @@ async function handleStageChange(agentId, newStage) {
 // SMS Outreach Modal
 let activeSmsOverrides = null;
 let activeEmailOverrides = null;
+let activeEmailDesk = "BROOKE";
 
 function openSmsModal(agentId, overrides = null) {
   const agent = allAgents.find(a => a.agent_id === agentId);
@@ -1787,7 +1833,8 @@ function applySmsTemplate(type, overrides = null) {
   const repairsVal = ovr?.repairs || Math.round(((prim.sqft || 1500) * 30) / 1000) * 1000 || 45000;
   const offerVal = ovr?.offerAmount || Math.round((arvVal * 0.55) / 1000) * 1000 || 130000;
   const addressVal = ovr?.address || selectedAgent.primary_address || "the property";
-  const agentNameVal = type === 'loi_offer' ? (selectedAgent.full_name || selectedAgent.first_name || "there") : (selectedAgent.first_name || "there");
+  const rawFirst = (selectedAgent.first_name || "").trim() || ((selectedAgent.full_name || "").trim().split(/\s+/)[0] || "");
+  const agentNameVal = rawFirst || "there";
 
   const arvFmt = `$${Math.round(arvVal).toLocaleString()}`;
   const repairsFmt = `$${Math.round(repairsVal).toLocaleString()}`;
@@ -1872,11 +1919,69 @@ async function handleSendSmsSubmit(e) {
 }
 
 // Email Outreach Modal
+function getEmailTemplatesForDesk(desk = activeEmailDesk) {
+  return desk === "LAUREN" ? LAUREN_EMAIL_TEMPLATES : BROOKE_EMAIL_TEMPLATES;
+}
+
+function populateEmailTemplateSelect(desk) {
+  const select = document.getElementById("emailTemplateSelect");
+  if (!select) return;
+  const templates = getEmailTemplatesForDesk(desk);
+  select.innerHTML = Object.entries(templates)
+    .map(([key, tmpl]) => `<option value="${key}">${tmpl.label || key}</option>`)
+    .join("");
+}
+
 function openEmailModal(agentId, overrides = null) {
-  const agent = allAgents.find(a => a.agent_id === agentId);
+  let agent = allAgents.find(a => a.agent_id === agentId);
+  let isLaurenFixer = false;
+  if (!agent && Array.isArray(allFixers)) {
+    const fixer = allFixers.find(f => f.id === agentId);
+    if (fixer) {
+      isLaurenFixer = true;
+      const uw = fixer.underwriting || {};
+      const fullName = fixer.agent_name || "Listing Agent";
+      const firstName = fullName.split(/\s+/)[0] || "there";
+      const arvEl = document.getElementById(`fixer_arv_${fixer.id}`);
+      const rehabEl = document.getElementById(`fixer_calc_rehab_${fixer.id}`);
+      const maoEl = document.getElementById(`fixer_calc_mao_${fixer.id}`);
+      const liveArv = arvEl ? parseFloat(arvEl.value) : NaN;
+      const liveRepairs = rehabEl ? parseFloat(rehabEl.innerText.replace(/[^0-9.]/g, "")) : NaN;
+      const liveMao = maoEl ? parseFloat(maoEl.innerText.replace(/[^0-9.]/g, "")) : NaN;
+      const arvVal = !isNaN(liveArv) ? liveArv : (uw.arv || fixer.effective_arv || fixer.redfin_estimate || fixer.list_price || 275000);
+      const repairsVal = !isNaN(liveRepairs) ? liveRepairs : (uw.total_rehab || ((fixer.sqft || 1200) * (uw.rehab_per_sqft || 40) + (uw.high_ticket_total || 0)));
+      const offerVal = !isNaN(liveMao) ? liveMao : (uw.offer_price || 0);
+
+      agent = {
+        agent_id: fixer.id,
+        full_name: fullName,
+        first_name: firstName,
+        email: fixer.agent_email || "",
+        primary_address: fixer.address || "Florida Property",
+        primary_city: fixer.city || "Florida",
+        primary_price: fixer.list_price || 0,
+        listings: [{
+          address: fixer.address || "",
+          estimated_value: arvVal,
+          sqft: fixer.sqft || 1500
+        }]
+      };
+      if (!overrides) {
+        overrides = {
+          template: "loi_offer",
+          address: fixer.address || "Florida Property",
+          arv: arvVal,
+          repairs: repairsVal,
+          offerAmount: offerVal,
+          recipientEmail: fixer.agent_email || ""
+        };
+      }
+    }
+  }
   if (!agent) return;
   selectedAgent = agent;
   activeEmailOverrides = overrides;
+  activeEmailDesk = isLaurenFixer ? "LAUREN" : "BROOKE";
 
   document.getElementById("emailAgentId").value = agent.agent_id;
   document.getElementById("emailRecipientInput").value = overrides?.recipientEmail || agent.email || "";
@@ -1884,7 +1989,18 @@ function openEmailModal(agentId, overrides = null) {
   document.getElementById("emailListingAddress").value = displayAddr;
   document.getElementById("emailCity").value = agent.primary_city || "";
 
-  const targetTmpl = overrides?.template || "pocket_hunt";
+  const subtitleEl = document.getElementById("emailModalSubtitle");
+  if (subtitleEl) {
+    subtitleEl.innerText = activeEmailDesk === "LAUREN"
+      ? "Lauren Desk — Direct to Listing Agent Inbox"
+      : "Brooke Desk — Direct to Agent Inbox";
+  }
+
+  populateEmailTemplateSelect(activeEmailDesk);
+  const deskTemplates = getEmailTemplatesForDesk(activeEmailDesk);
+  const defaultTmpl = activeEmailDesk === "LAUREN" ? "loi_offer" : "pocket_hunt";
+  const requestedTmpl = overrides?.template || defaultTmpl;
+  const targetTmpl = deskTemplates[requestedTmpl] ? requestedTmpl : defaultTmpl;
   const select = document.getElementById("emailTemplateSelect");
   if (select) select.value = targetTmpl;
 
@@ -1895,28 +2011,44 @@ function openEmailModal(agentId, overrides = null) {
 function applyEmailTemplate(type, overrides = null) {
   if (!selectedAgent) return;
   const ovr = overrides || activeEmailOverrides;
-  const tmpl = EMAIL_TEMPLATES[type] || EMAIL_TEMPLATES.pocket_hunt;
+  const deskTemplates = getEmailTemplatesForDesk(activeEmailDesk);
+  const fallbackKey = activeEmailDesk === "LAUREN" ? "loi_offer" : "pocket_hunt";
+  const tmpl = deskTemplates[type] || deskTemplates[fallbackKey];
 
   const prim = (selectedAgent.listings && selectedAgent.listings[0]) || {};
   const arvVal = ovr?.arv || prim.estimated_value || selectedAgent.primary_price || 275000;
   const repairsVal = ovr?.repairs || Math.round(((prim.sqft || 1500) * 30) / 1000) * 1000 || 45000;
   const offerVal = ovr?.offerAmount || Math.round((arvVal * 0.55) / 1000) * 1000 || 130000;
   const addressVal = ovr?.address || selectedAgent.primary_address || "the property";
-  const agentNameVal = type === 'loi_offer' ? (selectedAgent.full_name || selectedAgent.first_name || "there") : (selectedAgent.first_name || "there");
+  const streetAddressVal = String(addressVal)
+    .split(",")[0]
+    .replace(/\s+\b(?:FL|Florida)\b(?:\s+\d{5}(?:-\d{4})?)?\s*$/i, "")
+    .replace(/\s+\d{5}(?:-\d{4})?\s*$/, "")
+    .trim() || addressVal;
+  const rawFirst = (selectedAgent.first_name || "").trim() || ((selectedAgent.full_name || "").trim().split(/\s+/)[0] || "");
+  const agentNameVal = rawFirst || "there";
 
   const arvFmt = `$${Math.round(arvVal).toLocaleString()}`;
   const repairsFmt = `$${Math.round(repairsVal).toLocaleString()}`;
   const offerFmt = `$${Math.round(offerVal).toLocaleString()}`;
+  const inspectionDaysVal = String(ovr?.inspectionDays || 7);
+  const closingTimelineVal = String(ovr?.closingTimeline || "21 days or sooner");
+  const acceptanceDaysVal = String(ovr?.acceptanceDays || 3);
 
   const subj = tmpl.subject
     .replace(/{City}/g, selectedAgent.primary_city || "Florida")
+    .replace(/{Street_Address}/g, streetAddressVal)
     .replace(/{Listing_Address}/g, addressVal);
 
   const body = tmpl.body
     .replace(/{Agent_FirstName}/g, () => agentNameVal)
     .replace(/{Agent_Name}/g, () => selectedAgent.full_name || agentNameVal)
+    .replace(/{Street_Address}/g, () => streetAddressVal)
     .replace(/{Listing_Address}/g, () => addressVal)
     .replace(/{City}/g, () => selectedAgent.primary_city || "Florida")
+    .replace(/{Inspection_Days}/g, () => inspectionDaysVal)
+    .replace(/{Closing_Timeline}/g, () => closingTimelineVal)
+    .replace(/{Acceptance_Days}/g, () => acceptanceDaysVal)
     .replace(/\${ARV}/g, () => arvFmt)
     .replace(/{ARV}/g, () => arvFmt)
     .replace(/\${Repairs}/g, () => repairsFmt)
@@ -1936,11 +2068,20 @@ async function handleSendEmailSubmit(e) {
   btn.innerText = "Sending via SMTP2GO...";
 
   try {
+    const templateType = document.getElementById("emailTemplateSelect")?.value || "";
     const payload = {
       agent_id: document.getElementById("emailAgentId").value,
       recipient_email: document.getElementById("emailRecipientInput").value,
       subject: document.getElementById("emailSubjectInput").value,
-      html_content: document.getElementById("emailBodyText").value
+      html_content: document.getElementById("emailBodyText").value,
+      metadata: {
+        desk: activeEmailDesk,
+        template: templateType,
+        address: document.getElementById("emailListingAddress")?.value || "",
+        arv: activeEmailOverrides?.arv,
+        repairs: activeEmailOverrides?.repairs,
+        offer_amount: activeEmailOverrides?.offerAmount
+      }
     };
 
     const res = await fetch("/api/email/send", {
@@ -1958,6 +2099,7 @@ async function handleSendEmailSubmit(e) {
         closeModal("emailModal");
         alertBox.classList.add("hidden");
         loadAgents();
+        if (typeof loadFixers === "function") loadFixers();
       }, 1800);
     } else {
       alertBox.className = "p-3 rounded-xl text-xs font-semibold bg-red-500/20 text-red-300 border border-red-500/30";
@@ -1973,61 +2115,256 @@ async function handleSendEmailSubmit(e) {
   }
 }
 
-// Setup Call Negotiation HUD
+// MLS call HUD: optional stages, calculator snapshots, and notes in existing agent records.
+let activeHud = null;
+let hudOpenRequest = 0;
+const hudDrafts = new Map();
+const hudCalculatorSnapshots = new Map();
+const hudListingKey = (agentId, address) => JSON.stringify([agentId, (address || "").trim().toLowerCase()]);
+const hudAddressKey = address => (address || "").trim().toLowerCase();
+const hudMoney = value => typeof value === "number" && Number.isFinite(value) && value >= 0
+  ? `$${Math.round(value).toLocaleString()}` : "—";
+
+// Observe the existing calculator result without changing its formulas or inputs.
+function rememberLoiForHud(arv, repairs, offer, rule) {
+  const agentId = document.getElementById("loiAgentId")?.value;
+  const address = document.getElementById("loiPropertyAddress")?.value;
+  if (!agentId || !address) return;
+  hudCalculatorSnapshots.set(hudListingKey(agentId, address), { arv, repairs, offer, rule });
+}
+
+function isHudGuideCompatible(hud) {
+  if (!Array.isArray(hud?.steps) || hud.steps.length !== 5
+      || !hud.steps.every((step, index) => step?.step_num === index + 1)) return false;
+  return Array.isArray(hud.steps[1].prompt_groups)
+    && hud.steps[1].prompt_groups.every(group => Array.isArray(group?.questions))
+    && Array.isArray(hud.steps[2].follow_ups)
+    && Array.isArray(hud.steps[4].yes)
+    && Array.isArray(hud.offer_responses)
+    && typeof hud.offer_script_template === 'string';
+}
+
 async function openNegotiationHud(agentId) {
   const agent = allAgents.find(a => a.agent_id === agentId);
   if (!agent) return;
-  selectedAgent = agent;
-
-  const prim = agent.listings[0] || {};
+  const request = ++hudOpenRequest;
+  const prim = agent.listings?.[0] || {};
+  const address = agent.primary_address || prim.address || "";
+  // Match the primary property before borrowing any listing-specific inputs.
+  const listing = agent.listings?.find(l => hudAddressKey(l.address) === hudAddressKey(address)) || {};
+  const price = Number(agent.primary_price ?? listing.listing_price) || 0;
+  const estimatedValue = Number(listing.estimated_value) || 0;
   const payload = {
-    agent_name: agent.full_name,
-    property_address: agent.primary_address,
-    listing_price: agent.primary_price,
-    estimated_value: prim.estimated_value || agent.primary_price,
-    sqft: prim.sqft || 1500,
-    year_built: prim.year_built || 1980,
-    condition: "average",
-    occupancy: "Vacant",
-    timeline: "ASAP"
+    agent_name: agent.full_name || "", property_address: address,
+    listing_price: price, estimated_value: estimatedValue,
+    sqft: listing.sqft || 1500, year_built: listing.year_built || 1980, condition: "average"
   };
-
   try {
     const res = await fetch("/api/deal/calculate", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload)
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload)
     });
-    currentHudData = await res.json();
-
-    // Render HUD Bar
-    const b = currentHudData.buy_box;
-    document.getElementById("hudArv").innerText = `$${b.arv.toLocaleString()}`;
-    document.getElementById("hudRehab").innerText = `$${b.est_rehab.toLocaleString()}`;
-    document.getElementById("hudRange").innerText = `$${b.target_low.toLocaleString()} – $${b.target_high.toLocaleString()}`;
-    document.getElementById("hudMao").innerText = `$${b.formula_mao.toLocaleString()}`;
-
-    // Render Steps
-    const stepsDiv = document.getElementById("hudStepsContainer");
-    stepsDiv.innerHTML = currentHudData.hud.steps.map(s => `
-      <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3.5 space-y-1.5">
-        <div class="flex items-center justify-between">
-          <div class="font-bold text-indigo-400 flex items-center gap-2">
-            <span class="w-5 h-5 rounded-full bg-indigo-500/20 text-[10px] flex items-center justify-center font-mono">${s.step_num}</span>
-            <span>${s.title}</span>
-          </div>
-          <span class="text-[10px] text-slate-500 italic">${s.objective}</span>
-        </div>
-        <p class="text-slate-200 text-xs leading-relaxed bg-[#0b1220] p-2.5 rounded-lg border border-slate-800/80 font-medium">
-          "${escapeHtml(s.script)}"
-        </p>
-      </div>
-    `).join("");
-
+    if (!res.ok) throw new Error("Could not load the call guide. Please try again.");
+    const data = await res.json();
+    if (request !== hudOpenRequest) return;
+    if (!data.buy_box || !Array.isArray(data.hud?.steps)) throw new Error("The call guide is unavailable.");
+    if (!isHudGuideCompatible(data.hud)) {
+      throw new Error("The call guide server is out of date. Restart Agent Deal Hunter, then refresh this page.");
+    }
+    selectedAgent = agent;
+    currentHudData = data;
+    const key = hudListingKey(agentId, address);
+    const addressKey = hudAddressKey(address);
+    let draft = hudDrafts.get(key);
+    if (!draft || (!draft.dirty && !draft.saving)) {
+      draft = { agent, addressKey, values: { ...(agent.hud_notes?.[addressKey] || {}),
+        agent_name: agent.full_name || "", brokerage: agent.brokerage || "" }, dirty: false, saving: false, error: false };
+      hudDrafts.set(key, draft);
+    }
+    const snapshot = hudCalculatorSnapshots.get(key);
+    const b = data.buy_box;
+    const hasInputs = price > 0 || estimatedValue > 0;
+    const financials = snapshot || { arv: hasInputs ? b.arv : null, repairs: hasInputs ? b.est_rehab : null,
+      offer: data.hud.offer_amount, rule: '70' };
+    activeHud = { agent, address, draft, data, financials, path: null, transition: false };
+    document.getElementById("hudSubtitle").textContent = `${agent.full_name || 'Agent'} / ${address || 'Listing address unavailable'}`;
+    document.getElementById("hudAsking").textContent = price > 0 ? hudMoney(price) : "—";
+    document.getElementById("hudArv").textContent = hudMoney(financials.arv);
+    document.getElementById("hudRehab").textContent = hudMoney(financials.repairs);
+    document.getElementById("hudMao").textContent = validHudOffer() ? hudMoney(financials.offer) : "—";
+    document.getElementById("hudCalculationSource").textContent = snapshot
+      ? `Deal analyzer / ${financials.rule === 'margin' ? '15% net margin' : financials.rule + '% rule'}`
+      : hasInputs ? 'Setup calculator / 70% rule MAO' : 'Add property values in the deal analyzer for an offer';
+    renderHudStages();
+    renderHudNotes();
+    showHudStage(1, false);
+    document.getElementById("hudScrollArea").scrollTop = 0;
     openModal("negotiationModal");
   } catch (err) {
+    if (request === hudOpenRequest) alert(err.message);
     console.error("Error generating HUD:", err);
   }
+}
+
+function validHudOffer() {
+  const f = activeHud?.financials;
+  return f && Number.isFinite(f.offer) && f.offer > 0 && Number.isFinite(f.arv) && f.arv > 0
+    && Number.isFinite(f.repairs) && f.repairs >= 0;
+}
+
+function hudField(key, label, multiline = false, numeric = false) {
+  const value = escapeHtml(activeHud.draft.values[key] ?? "");
+  const attributes = `id="hudNote_${key}" oninput="updateHudNote('${key}', this.value)"`;
+  return `<label class="hud-field" for="hudNote_${key}">${label}${multiline
+    ? `<textarea ${attributes} rows="2">${value}</textarea>`
+    : `<input ${attributes} type="${numeric ? 'number' : 'text'}" ${numeric ? 'min="0" step="any" inputmode="decimal"' : ''} value="${value}">`}</label>`;
+}
+
+function renderHudNotes() {
+  document.getElementById("hudNotesFields").innerHTML = [
+    hudField('agent_name', 'Agent name'), hudField('brokerage', 'Brokerage'),
+    hudField('seller_motivation', 'Seller motivation', true),
+    hudField('property_condition', 'Property condition', true),
+    hudField('off_market_opportunities', 'Off-market opportunities', true),
+    hudField('follow_up_notes', 'Follow-up notes', true),
+    `<div>${hudIndicators()}</div>`,
+    activeHud.agent.notes ? `<details class="hud-response"><summary>Existing contact notes</summary><p class="whitespace-pre-wrap">${escapeHtml(activeHud.agent.notes)}</p></details>` : ''
+  ].join('');
+  updateHudSaveStatus();
+}
+
+function hudIndicators() {
+  return [['has_off_market', 'Has off-market opportunities'], ['open_to_deals', 'Open to sending future deals'], ['follow_up_needed', 'Follow-up needed']]
+    .map(([key, label]) => `<label class="hud-indicator"><input type="checkbox" id="hudNote_${key}" ${activeHud.draft.values[key] ? 'checked' : ''} onchange="updateHudNote('${key}', this.checked)"><span>${label}</span></label>`).join('');
+}
+
+function renderHudStages() {
+  const hud = activeHud.data.hud;
+  const quote = text => `<p class="hud-script">${escapeHtml(text)}</p>`;
+  const question = text => `<div class="hud-you-say">You say</div><p class="hud-question">${escapeHtml(text)}</p>`;
+  document.getElementById("hudStepsContainer").innerHTML = hud.steps.map(s => {
+    let body = `${s.script ? quote(s.script) : ''}${s.question ? question(s.question) : ''}`;
+    if (s.step_num === 2) {
+      body += `<div class="hud-optional"><p class="text-xs text-slate-400">Optional / skip anything already covered.</p>${s.prompt_groups.map(g => `<h4>${escapeHtml(g.title)}</h4><div class="hud-prompts">${g.questions.map(q => `<p>${escapeHtml(q)}</p>`).join('')}</div>`).join('')}</div>`;
+    }
+    if (s.step_num === 3) {
+      body += s.follow_ups.map(quote).join('');
+      body += `<div class="hud-optional"><p class="text-xs text-purple-200">Agent estimates / saved separately from our underwriting.</p><div class="hud-estimates">${hudField('agent_arv', 'Agent ARV estimate ($)', false, true)}${hudField('agent_repairs', 'Agent repair estimate ($)', false, true)}${hudField('seller_asking', 'Seller asking price ($)', false, true)}${hudField('price_flexibility', 'Seller price flexibility')}</div></div>`;
+    }
+    if (s.step_num === 4) {
+      body += `<p class="text-xs text-slate-300 mb-3">Pursue the listing if it fits, or keep building the connection.</p><div class="hud-decisions"><button type="button" class="hud-pursue" onclick="setHudDecision('pursue')" aria-pressed="false" id="hudPursue">&#9679; PURSUE THIS LISTING</button><button type="button" class="hud-pass" onclick="setHudDecision('pass')">&#9679; LISTING DOESN'T WORK</button></div><div id="hudOfferConversation" hidden></div>`;
+    }
+    if (s.step_num === 5) {
+      body = `<div id="hudTransition" hidden class="hud-optional">${question(hud.transition)}</div><div id="hudConnectionQuestion">${question(s.question)}</div>
+        <details class="hud-response"><summary>If the agent says yes</summary><div class="hud-prompts">${s.yes.map(q => `<p>${escapeHtml(q)}</p>`).join('')}</div><details class="hud-response"><summary>Optional: purchase representation</summary><p>${escapeHtml(s.representation)}</p></details></details>
+        <details class="hud-response"><summary>If the agent says no</summary><p>${escapeHtml(s.no)}</p></details>
+        <div class="hud-optional">${question(s.closing)}<p class="text-xs text-purple-200">An agent who sends future opportunities is a successful call.</p></div>`;
+    }
+    if (s.step_num < 4) body += `<button type="button" class="hud-secondary mt-4" onclick="showHudStage(${s.step_num + 1})">Continue &#8594;</button>`;
+    return `<section class="hud-stage" id="hudStage${s.step_num}"><h4><button type="button" class="hud-stage-heading" id="hudStageButton${s.step_num}" aria-expanded="false" aria-controls="hudStageBody${s.step_num}" onclick="toggleHudStage(${s.step_num})"><span class="hud-stage-number">${s.step_num}</span><span>${escapeHtml(s.title)}</span><span class="ml-auto text-purple-300" aria-hidden="true">+</span></button></h4><div id="hudStageBody${s.step_num}" class="hud-stage-body" hidden>${body}</div></section>`;
+  }).join('');
+}
+
+function toggleHudStage(number) {
+  const wasOpen = document.getElementById(`hudStageButton${number}`).getAttribute('aria-expanded') === 'true';
+  showHudStage(wasOpen ? null : number, !wasOpen);
+}
+
+function showHudStage(number, scroll = true) {
+  for (let i = 1; i <= 5; i++) {
+    const button = document.getElementById(`hudStageButton${i}`);
+    button.setAttribute('aria-expanded', String(i === number));
+    button.lastElementChild.textContent = i === number ? '−' : '+';
+    document.getElementById(`hudStageBody${i}`).hidden = i !== number;
+  }
+  if (number === 5) {
+    document.getElementById('hudTransition').hidden = !activeHud.transition;
+    document.getElementById('hudConnectionQuestion').hidden = activeHud.transition;
+  }
+  if (scroll && number) {
+    const area = document.getElementById('hudScrollArea');
+    const stage = document.getElementById(`hudStage${number}`);
+    area.scrollTop += stage.getBoundingClientRect().top - area.getBoundingClientRect().top - 14;
+    document.getElementById(`hudStageButton${number}`).focus({ preventScroll: true });
+  }
+}
+
+function setHudDecision(path) {
+  activeHud.path = path;
+  activeHud.transition = path === 'pass';
+  if (path === 'pass') { showHudStage(5); return; }
+  document.getElementById('hudPursue').setAttribute('aria-pressed', 'true');
+  const f = activeHud.financials;
+  const hud = activeHud.data.hud;
+  const offer = validHudOffer() ? hud.offer_script_template.replace('{offer}', hudMoney(f.offer)) : null;
+  const explanation = f.rule === 'margin'
+    ? "By the time I put the money into fixing it up, pay the closing costs and commissions, and leave myself about a 15% profit margin, that's about where I need to be."
+    : `I'm using ${f.rule}% of the fixed-up value, less repairs, to leave room for closing costs, commissions, and profit.`;
+  const panel = document.getElementById('hudOfferConversation');
+  panel.innerHTML = offer
+    ? `<div class="hud-you-say">You say</div><p class="hud-question">${escapeHtml(offer)}</p>${hud.offer_responses.map((r, i) => `<details class="hud-response"><summary>Agent: ${escapeHtml(r.label)}</summary><p>${escapeHtml(i === 1 ? explanation : r.script)}</p></details>`).join('')}`
+    : '<p class="hud-script">No valid cash offer is available. Run the property through the deal analyzer before quoting a number.</p>';
+  panel.innerHTML += '<button type="button" onclick="showHudStage(5)" class="hud-connection-button mt-4">Continue to Agent Connection &#8594;</button>';
+  panel.hidden = false;
+}
+
+function updateHudNote(key, value) {
+  const draft = activeHud.draft;
+  draft.values[key] = value;
+  draft.dirty = true;
+  draft.error = false;
+  updateHudSaveStatus();
+  clearTimeout(draft.timer);
+  draft.timer = setTimeout(() => saveHudNotes(draft), 700);
+}
+
+function updateHudSaveStatus() {
+  const draft = activeHud?.draft;
+  if (!draft) return;
+  document.getElementById('hudNotesStatus').textContent = draft.error ? 'Not saved / retry with Save notes'
+    : draft.saving ? 'Saving...' : draft.dirty ? 'Unsaved changes' : 'Saved to agent';
+}
+
+async function saveHudNotes(draft = activeHud?.draft) {
+  if (!draft) return true;
+  clearTimeout(draft.timer);
+  if (draft.saving) return draft.promise;
+  if (!draft.dirty) return true;
+  draft.saving = true;
+  draft.promise = (async () => {
+    try {
+      // Serialize writes; edits made during a save are included in the next pass.
+      while (draft.dirty) {
+        draft.dirty = false;
+        draft.error = false;
+        const { agent_name, brokerage, ...notes } = draft.values;
+        const payload = { hud_notes: { [draft.addressKey]: { ...notes } } };
+        if (agent_name !== (draft.agent.full_name || '')) payload.full_name = agent_name.trim();
+        if (brokerage !== (draft.agent.brokerage || '')) payload.brokerage = brokerage.trim();
+        if (activeHud?.draft === draft) updateHudSaveStatus();
+        const res = await fetch(`/api/agent/${encodeURIComponent(draft.agent.agent_id)}/edit`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
+        });
+        const result = await res.json();
+        if (!res.ok || result.status !== 'success') throw new Error('Notes could not be saved');
+        const updates = { hud_notes: { ...(draft.agent.hud_notes || {}), ...payload.hud_notes } };
+        if (payload.full_name !== undefined) updates.full_name = payload.full_name;
+        if (payload.brokerage !== undefined) updates.brokerage = payload.brokerage;
+        Object.assign(draft.agent, updates);
+        const listedAgent = allAgents.find(a => a.agent_id === draft.agent.agent_id);
+        if (listedAgent) Object.assign(listedAgent, updates);
+      }
+      return true;
+    } catch (err) {
+      draft.dirty = true;
+      draft.error = true;
+      console.error('HUD notes save failed:', err);
+      return false;
+    } finally {
+      draft.saving = false;
+      if (activeHud?.draft === draft) updateHudSaveStatus();
+    }
+  })();
+  return draft.promise;
 }
 
 function launchContractFromHud() {
@@ -2130,7 +2467,7 @@ function setContractModalMode(mode) {
       badge.innerText = "PANDADOC (LIVE PROD)";
       badge.className = "px-2 py-0.5 rounded text-[10px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-bold";
     }
-    if (btnDispatch) btnDispatch.innerHTML = "<span>🚀 Send Live Contract via PandaDoc</span>";
+    if (btnDispatch) btnDispatch.innerHTML = "<span>🖋️ Send Final Contract (PandaDoc)</span>";
   }
 }
 
@@ -2144,25 +2481,36 @@ function openContractModal(agentId) {
   document.getElementById("contractPropertyAddress").value = agent.primary_address || "";
   document.getElementById("contractAgentEmail").value = agent.email || "";
 
-  // Complete Form Fields
-  document.getElementById("contractSellerName").value = prim.owner_name || "Property Owner of Record";
+  // Complete Form Fields (SOP v1.3: no fake placeholders)
+  activeContractRecordContext = { type: "agent", id: agent.agent_id };
+  const cleanAgentSeller = (prim.owner_name && prim.owner_name !== "Property Owner of Record") ? prim.owner_name : "";
+  const cleanAgentCounty = (agent.county && agent.county.trim().toUpperCase() !== "FL") ? agent.county.trim() : "";
+  const cleanAgentApn = prim.apn || "";
+  const rawAgentLegal = prim.legal_description || "";
+  const cleanAgentLegal = (rawAgentLegal && !rawAgentLegal.includes("Recorded Public Records") && !rawAgentLegal.includes("Recorded Plat"))
+    ? rawAgentLegal
+    : (cleanAgentApn ? `Per Tax Parcel ID # ${cleanAgentApn}` : "");
+
+  document.getElementById("contractSellerName").value = cleanAgentSeller;
   document.getElementById("contractCity").value = agent.primary_city || "";
-  document.getElementById("contractCounty").value = agent.county || "FL";
+  document.getElementById("contractCounty").value = cleanAgentCounty;
   document.getElementById("contractZip").value = prim.zip || "";
-  document.getElementById("contractApn").value = prim.apn || "";
-  document.getElementById("contractLegalDescription").value = prim.legal_description || "Recorded Public Records / Subdivision Plat";
+  document.getElementById("contractApn").value = cleanAgentApn;
+  document.getElementById("contractLegalDescription").value = cleanAgentLegal;
   document.getElementById("contractTitleCompany").value = pandadocSettings.default_title_company || "Title Insights";
   document.getElementById("contractBuyerName").value = pandadocSettings.buyer_name || "Peak Investments LLC";
   document.getElementById("contractBuyerSignerName").value = pandadocSettings.buyer_signer_name || "Johnathan Roberts";
   document.getElementById("contractAgentNameInput").value = agent.full_name || "Listing Agent";
   document.getElementById("contractBrokerageInput").value = agent.brokerage || "Listing Brokerage";
   document.getElementById("contractAcceptanceDays").value = 3;
+  const addTermsAgentEl = document.getElementById("contractAdditionalTerms");
+  if (addTermsAgentEl) addTermsAgentEl.value = "";
   
   // Leave purchase price blank so user enters their exact chosen offer
   document.getElementById("contractPrice").value = "";
   document.getElementById("contractEscrow").value = "";
-  document.getElementById("contractInspection").value = pandadocSettings.default_inspection_days || 5;
-  document.getElementById("contractClosing").value = pandadocSettings.default_closing_days || 21;
+  document.getElementById("contractInspection").value = 7;
+  document.getElementById("contractClosing").value = "21 days or sooner";
 
   // Initialize LOI Breakdown inputs
   const arvEst = prim.estimated_value || agent.primary_price || 275000;
@@ -2195,11 +2543,294 @@ function openContractModal(agentId) {
     if (envSwitcher) envSwitcher.classList.add("hidden");
   }
 
+  const emailFarbarBtn = document.getElementById("btnEmailFarbarWithComps");
+  if (emailFarbarBtn) {
+    emailFarbarBtn.classList.remove("hidden");
+    emailFarbarBtn.innerHTML = "<span>✉️ Email Contract + Comps + SMS</span>";
+  }
+
   setContractType("farbar");
   openModal("contractModal");
+  if (prim.parcel_verified && cleanAgentSeller && cleanAgentApn && cleanAgentCounty && cleanAgentLegal) {
+    setContractParcelBadge("verified");
+  } else {
+    runContractParcelLookup(false);
+  }
+}
+
+function openFixerContractModal(fixerId) {
+  const f = allFixers.find(x => x.id === fixerId);
+  if (!f) return;
+
+  // Bind a lightweight agent context so getContractPayload() works cleanly in Production mode
+  selectedAgent = {
+    agent_id: f.id,
+    full_name: f.agent_name || "Listing Agent",
+    brokerage: f.brokerage || "Listing Brokerage",
+    email: f.agent_email || "",
+    is_test: false,
+    is_custom: false,
+  };
+
+  const uw = f.underwriting || {};
+  const offerPrice = Math.round(Number(uw.offer_price || uw.dispo_target || 0));
+
+  document.getElementById("contractAgentId").value = f.id;
+  document.getElementById("contractPropertyAddress").value = f.address || "";
+  document.getElementById("contractAgentEmail").value = f.agent_email || "";
+
+  activeContractRecordContext = { type: "fixer", id: f.id };
+  const cleanFixerSeller = (f.seller_name && f.seller_name !== "Property Owner of Record") ? f.seller_name : "";
+  const cleanFixerCounty = (f.county && f.county.trim().toUpperCase() !== "FL") ? f.county.trim() : "";
+  const cleanFixerApn = f.apn || "";
+  const rawFixerLegal = f.legal_description || "";
+  const cleanFixerLegal = (rawFixerLegal && !rawFixerLegal.includes("Recorded Public Records") && !rawFixerLegal.includes("Recorded Plat"))
+    ? rawFixerLegal
+    : (cleanFixerApn ? `Per Tax Parcel ID # ${cleanFixerApn}` : "");
+
+  document.getElementById("contractSellerName").value = cleanFixerSeller;
+  document.getElementById("contractCity").value = f.city || "";
+  document.getElementById("contractCounty").value = cleanFixerCounty;
+  document.getElementById("contractZip").value = f.zip || "";
+  document.getElementById("contractApn").value = cleanFixerApn;
+  document.getElementById("contractLegalDescription").value = cleanFixerLegal;
+  document.getElementById("contractTitleCompany").value = pandadocSettings.default_title_company || "Title Insights";
+  document.getElementById("contractBuyerName").value = pandadocSettings.buyer_name || "Peak Investments LLC";
+  document.getElementById("contractBuyerSignerName").value = pandadocSettings.buyer_signer_name || "Johnathan Roberts";
+  document.getElementById("contractAgentNameInput").value = f.agent_name || "Listing Agent";
+  document.getElementById("contractBrokerageInput").value = f.brokerage || "Listing Brokerage";
+  document.getElementById("contractAcceptanceDays").value = 3;
+  const addTermsFixerEl = document.getElementById("contractAdditionalTerms");
+  if (addTermsFixerEl) addTermsFixerEl.value = "";
+
+  document.getElementById("contractPrice").value = offerPrice > 0 ? offerPrice : "";
+  document.getElementById("contractEscrow").value = offerPrice > 0 ? Math.round(offerPrice * 0.01) : "";
+  document.getElementById("contractInspection").value = 7;
+  document.getElementById("contractClosing").value = "21 days or sooner";
+
+  document.getElementById("contractAgentDisplay").innerText = f.agent_name || "Listing Agent";
+  document.getElementById("contractBrokerageDisplay").innerText = f.brokerage || "Listing Brokerage";
+
+  const envSwitcher = document.getElementById("contractEnvSwitcher");
+  setContractModalMode("production");
+  if (envSwitcher) envSwitcher.classList.add("hidden");
+
+  const emailFarbarBtn = document.getElementById("btnEmailFarbarWithComps");
+  if (emailFarbarBtn) {
+    emailFarbarBtn.classList.remove("hidden");
+    emailFarbarBtn.innerHTML = "<span>✉️ Email Contract + Comps + SMS</span>";
+  }
+
+  setContractType("farbar");
+  openModal("contractModal");
+  if (f.parcel_verified && cleanFixerSeller && cleanFixerApn && cleanFixerCounty && cleanFixerLegal) {
+    setContractParcelBadge("verified");
+  } else {
+    runContractParcelLookup(false);
+  }
+}
+
+function openLotContractModal(lotId) {
+  const lot = (Array.isArray(allLots) ? allLots : []).find(x => x.id === lotId);
+  if (!lot) return;
+
+  selectedAgent = {
+    agent_id: lot.id,
+    full_name: lot.agent_name || "Listing Agent",
+    brokerage: lot.brokerage || "Listing Brokerage",
+    email: lot.agent_email || "",
+    is_test: false,
+    is_custom: false,
+  };
+
+  const uw = lot.underwriting || {};
+  const offerPrice = Math.round(Number(uw.offer_price || uw.target_offer || 0));
+  const closeDays = Number(lot.close_days || 30);
+
+  document.getElementById("contractAgentId").value = lot.id;
+  document.getElementById("contractPropertyAddress").value = lot.address || "";
+  document.getElementById("contractAgentEmail").value = lot.agent_email || "";
+
+  activeContractRecordContext = { type: "lot", id: lot.id };
+  const cleanCounty = (lot.county && lot.county.trim().toUpperCase() !== "FL") ? lot.county.trim() : "";
+  const cleanApn = lot.parcel_id || lot.apn || "";
+
+  document.getElementById("contractSellerName").value = lot.seller_name || "";
+  document.getElementById("contractCity").value = lot.city || "";
+  document.getElementById("contractCounty").value = cleanCounty;
+  document.getElementById("contractZip").value = lot.zip || "";
+  document.getElementById("contractApn").value = cleanApn;
+  document.getElementById("contractLegalDescription").value = lot.legal_description || (cleanApn ? `Per Tax Parcel ID # ${cleanApn}` : "");
+  document.getElementById("contractTitleCompany").value = "TBD";
+  const addTermsEl = document.getElementById("contractAdditionalTerms");
+  if (addTermsEl) addTermsEl.value = "";
+  document.getElementById("contractBuyerName").value = pandadocSettings.buyer_name || "Peak Investments LLC";
+  document.getElementById("contractBuyerSignerName").value = pandadocSettings.buyer_signer_name || "Johnathan Roberts";
+  document.getElementById("contractAgentNameInput").value = lot.agent_name || "Listing Agent";
+  document.getElementById("contractBrokerageInput").value = lot.brokerage || "Listing Brokerage";
+  document.getElementById("contractAcceptanceDays").value = 3;
+
+  // Lana vacant land terms: $2,500 EMD, 14 day inspection, 30 days or sooner close
+  document.getElementById("contractPrice").value = offerPrice > 0 ? offerPrice : "";
+  document.getElementById("contractEscrow").value = 2500;
+  document.getElementById("contractInspection").value = 14;
+  document.getElementById("contractClosing").value = `${closeDays} days or sooner`;
+
+  document.getElementById("contractAgentDisplay").innerText = lot.agent_name || "Listing Agent";
+  document.getElementById("contractBrokerageDisplay").innerText = lot.brokerage || "Listing Brokerage";
+
+  const envSwitcher = document.getElementById("contractEnvSwitcher");
+  setContractModalMode("production");
+  if (envSwitcher) envSwitcher.classList.add("hidden");
+
+  // Lana: enable Vacant Land Offer PDF + heads-up SMS button (email/SMS/PDF never say FAR/BAR)
+  const emailFarbarBtn = document.getElementById("btnEmailFarbarWithComps");
+  if (emailFarbarBtn) {
+    emailFarbarBtn.classList.remove("hidden");
+    emailFarbarBtn.innerHTML = "<span>✉️ Send Land Offer + SMS</span>";
+  }
+
+  setContractType("farbar");
+  openModal("contractModal");
+  runContractParcelLookup(false);
+}
+
+let activeContractRecordContext = { type: "", id: "" };
+let _parcelLookupSeq = 0;
+
+function setContractParcelBadge(state) {
+  const badge = document.getElementById("contractParcelBadge");
+  if (!badge) return;
+  badge.className = "text-[10px] font-semibold px-2 py-0.5 rounded-full border";
+  if (state === "verified") {
+    badge.textContent = "FL Parcel GIS ✓";
+    badge.classList.add("bg-emerald-500/15", "text-emerald-300", "border-emerald-500/40");
+  } else if (state === "needs_check") {
+    badge.textContent = "Needs Check";
+    badge.classList.add("bg-amber-500/15", "text-amber-300", "border-amber-500/40");
+  } else if (state === "loading") {
+    badge.textContent = "Looking up GIS…";
+    badge.classList.add("bg-sky-500/15", "text-sky-300", "border-sky-500/40", "animate-pulse");
+  } else {
+    badge.textContent = "";
+    badge.classList.add("hidden");
+  }
+}
+
+function maybeAutoContractParcelLookup() {
+  const addr = (document.getElementById("contractPropertyAddress")?.value || "").trim();
+  if (!addr) return;
+  const apn = (document.getElementById("contractApn")?.value || "").trim();
+  const seller = (document.getElementById("contractSellerName")?.value || "").trim();
+  const legal = (document.getElementById("contractLegalDescription")?.value || "").trim();
+  const county = (document.getElementById("contractCounty")?.value || "").trim();
+  if (!apn || !seller || !legal || !county || county.toUpperCase() === "FL") {
+    runContractParcelLookup(false);
+  }
+}
+
+async function runContractParcelLookup(force = false) {
+  const addrEl = document.getElementById("contractPropertyAddress");
+  const cityEl = document.getElementById("contractCity");
+  const zipEl = document.getElementById("contractZip");
+  const sellerEl = document.getElementById("contractSellerName");
+  const apnEl = document.getElementById("contractApn");
+  const countyEl = document.getElementById("contractCounty");
+  const legalEl = document.getElementById("contractLegalDescription");
+
+  const address = (addrEl?.value || "").trim();
+  if (!address) {
+    setContractParcelBadge("hidden");
+    return;
+  }
+
+  const hasAll =
+    Boolean((apnEl?.value || "").trim()) &&
+    Boolean((sellerEl?.value || "").trim()) &&
+    Boolean((legalEl?.value || "").trim()) &&
+    Boolean((countyEl?.value || "").trim()) &&
+    (countyEl?.value || "").trim().toUpperCase() !== "FL";
+
+  if (hasAll && !force) {
+    return;
+  }
+
+  const seq = ++_parcelLookupSeq;
+  setContractParcelBadge("loading");
+
+  const params = new URLSearchParams({
+    address,
+    city: (cityEl?.value || "").trim(),
+    zip: (zipEl?.value || "").trim(),
+  });
+  if (activeContractRecordContext.type === "fixer" && activeContractRecordContext.id) {
+    params.set("fixer_id", activeContractRecordContext.id);
+  } else if (activeContractRecordContext.type === "agent" && activeContractRecordContext.id) {
+    params.set("agent_id", activeContractRecordContext.id);
+  }
+
+  try {
+    const res = await fetch(`/api/property/parcel-lookup?${params.toString()}`);
+    if (seq !== _parcelLookupSeq) return;
+    if (!res.ok) {
+      setContractParcelBadge("needs_check");
+      return;
+    }
+    const data = await res.json();
+    if (seq !== _parcelLookupSeq) return;
+
+    if (data && data.verified) {
+      if (data.apn && (force || !apnEl.value.trim())) apnEl.value = data.apn;
+      if (data.seller_name && (force || !sellerEl.value.trim())) sellerEl.value = data.seller_name;
+      if (data.legal_description && (force || !legalEl.value.trim())) legalEl.value = data.legal_description;
+      if (data.county && (force || !countyEl.value.trim() || countyEl.value.trim().toUpperCase() === "FL")) {
+        countyEl.value = data.county;
+      }
+      if (data.phy_zip && (!zipEl.value.trim() || !/^3[2-4]\d{3}$/.test(zipEl.value.trim()))) {
+        zipEl.value = data.phy_zip;
+      }
+
+      // Cache onto in-memory record so subsequent modal opens don't re-fetch
+      if (activeContractRecordContext.type === "fixer" && activeContractRecordContext.id) {
+        const f = allFixers.find(x => x.id === activeContractRecordContext.id);
+        if (f) {
+          if (data.apn) f.apn = data.apn;
+          if (data.seller_name) f.seller_name = data.seller_name;
+          if (data.legal_description) f.legal_description = data.legal_description;
+          if (data.county) f.county = data.county;
+          f.parcel_verified = true;
+        }
+      } else if (activeContractRecordContext.type === "agent" && activeContractRecordContext.id) {
+        const a = allAgents.find(x => x.agent_id === activeContractRecordContext.id);
+        if (a) {
+          if (data.county) a.county = data.county;
+          const prim = (a.listings && a.listings[0]) || null;
+          if (prim) {
+            if (data.apn) prim.apn = data.apn;
+            if (data.seller_name) prim.owner_name = data.seller_name;
+            if (data.legal_description) prim.legal_description = data.legal_description;
+            prim.parcel_verified = true;
+          }
+        }
+      }
+
+      setContractParcelBadge("verified");
+    } else {
+      setContractParcelBadge("needs_check");
+    }
+  } catch (err) {
+    if (seq === _parcelLookupSeq) {
+      setContractParcelBadge("needs_check");
+    }
+  }
 }
 
 function handleContractPriceChange() {
+  if (activeContractRecordContext.type === "lot") {
+    const escrowEl = document.getElementById("contractEscrow");
+    if (escrowEl && !escrowEl.value) escrowEl.value = 2500;
+    return;
+  }
   const price = parseFloat(document.getElementById("contractPrice").value) || 0;
   if (price > 0) {
     document.getElementById("contractEscrow").value = Math.round(price * 0.01);
@@ -2230,7 +2861,8 @@ function getContractPayload() {
     purchase_price: parseFloat(document.getElementById("contractPrice").value) || 0,
     escrow_deposit: parseFloat(document.getElementById("contractEscrow").value) || 2500,
     inspection_days: parseInt(document.getElementById("contractInspection").value) || 7,
-    closing_days: parseInt(document.getElementById("contractClosing").value) || 14,
+    closing_timeline: (document.getElementById("contractClosing").value || "").trim() || "21 days or sooner",
+    closing_days: parseInt(document.getElementById("contractClosing").value) || 21,
     acceptance_days: parseInt(document.getElementById("contractAcceptanceDays").value) || 3,
     city: document.getElementById("contractCity").value,
     county: document.getElementById("contractCounty").value,
@@ -2242,7 +2874,8 @@ function getContractPayload() {
     brokerage_name: document.getElementById("contractBrokerageInput").value || selectedAgent?.brokerage || "Listing Brokerage",
     buyer_name: document.getElementById("contractBuyerName").value || "Peak Investments LLC",
     buyer_signer_name: document.getElementById("contractBuyerSignerName").value || "Johnathan Roberts",
-    title_company: document.getElementById("contractTitleCompany").value || "Title Insights"
+    title_company: document.getElementById("contractTitleCompany").value || "Title Insights",
+    additional_terms: (document.getElementById("contractAdditionalTerms")?.value || "").trim()
   };
 }
 
@@ -2269,7 +2902,9 @@ async function handleSendContractSubmit(e) {
       setTimeout(() => {
         loadStats();
         loadAgents();
-      }, 2500);
+        if (typeof loadFixers === "function") loadFixers();
+        if (typeof loadLots === "function") loadLots();
+      }, 1800);
     } else {
       alertBox.className = "p-3 rounded-xl text-xs font-semibold bg-red-500/20 text-red-300 border border-red-500/30";
       alertBox.innerText = `Error: ${data.message}`;
@@ -2281,7 +2916,66 @@ async function handleSendContractSubmit(e) {
   } finally {
     btn.disabled = false;
     const currentMode = document.getElementById("contractModalMode").value || "sandbox";
-    btn.innerHTML = currentMode === "sandbox" ? "<span>🖋️ Send Test E-Sign (Sandbox)</span>" : "<span>🚀 Send Live Contract via PandaDoc</span>";
+    btn.innerHTML = currentMode === "sandbox" ? "<span>🖋️ Send Test E-Sign (Sandbox)</span>" : "<span>🖋️ Send Final Contract (PandaDoc)</span>";
+  }
+}
+
+async function sendFarbarEmailWithComps() {
+  const alertBox = document.getElementById("contractModalAlert");
+  const btn = document.getElementById("btnEmailFarbarWithComps");
+  const isLotMode = activeContractRecordContext && activeContractRecordContext.type === "lot";
+  const originalHtml = btn ? btn.innerHTML : (isLotMode ? "<span>✉️ Send Offer + Heads-Up SMS</span>" : "<span>✉️ Email Contract + Comps</span>");
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = isLotMode ? "<span>⏳</span> <span>Sending Offer + SMS...</span>" : "<span>⏳</span> <span>Sending Contract + Comps...</span>";
+  }
+
+  try {
+    const payload = getContractPayload();
+    if (!payload.recipient_email || !payload.recipient_email.includes("@")) {
+      alertBox.className = "p-3 rounded-xl text-xs font-semibold bg-red-500/20 text-red-300 border border-red-500/30";
+      alertBox.innerText = "Error: Please enter a valid listing agent email address.";
+      alertBox.classList.remove("hidden");
+      return;
+    }
+
+    const res = await fetch("/api/contract/farbar/email", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+
+    alertBox.classList.remove("hidden");
+    if (data.status === "success") {
+      alertBox.className = "p-3 rounded-xl text-xs font-semibold bg-cyan-500/20 text-cyan-300 border border-cyan-500/30";
+      if (data.lot_updated || isLotMode) {
+        alertBox.innerText = `✓ ${data.message} (Written offer PDF attached${data.sms_auto_sent ? ' + heads-up SMS sent' : ''})`;
+      } else {
+        const attCount = Array.isArray(data.attachments) ? data.attachments.length : 2;
+        alertBox.innerText = `✓ ${data.message} (${attCount} PDFs attached${data.sms_auto_sent ? ' + heads-up SMS sent' : ''})`;
+      }
+      setTimeout(() => {
+        closeModal("contractModal");
+        alertBox.classList.add("hidden");
+        loadStats();
+        loadAgents();
+        if (typeof loadFixers === "function") loadFixers();
+        if (typeof loadLots === "function") loadLots();
+      }, 1800);
+    } else {
+      alertBox.className = "p-3 rounded-xl text-xs font-semibold bg-red-500/20 text-red-300 border border-red-500/30";
+      alertBox.innerText = `Error: ${data.message}`;
+    }
+  } catch (err) {
+    alertBox.className = "p-3 rounded-xl text-xs font-semibold bg-red-500/20 text-red-300 border border-red-500/30";
+    alertBox.innerText = `Network error: ${err.message}`;
+    alertBox.classList.remove("hidden");
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = originalHtml;
+    }
   }
 }
 
@@ -3578,6 +4272,7 @@ function openModal(id) {
 }
 
 function closeModal(id) {
+  if (id === "negotiationModal") saveHudNotes();
   document.getElementById(id).classList.add("hidden");
 }
 
@@ -4064,6 +4759,7 @@ function recalculateLoiDeal() {
   else if (activeLoiRule === 'margin') ruleMultiplier = 0.77;
 
   const calculatedOffer = Math.max(0, Math.round((arv * ruleMultiplier) - rehab));
+  rememberLoiForHud(arv, rehab, calculatedOffer, activeLoiRule);
 
   const offerEl = document.getElementById("loiCalculatedOffer");
   const explEl = document.getElementById("loiOfferExplanation");
@@ -4073,7 +4769,7 @@ function recalculateLoiDeal() {
   if (explEl) explEl.innerText = `Formula: (${Math.round(ruleMultiplier * 100)}% of $${Math.round(arv).toLocaleString()} ARV) - $${Math.round(rehab).toLocaleString()} Repairs`;
 
   if (scriptEl) {
-    scriptEl.innerText = `"With fully renovated comps around $${Math.round(arv).toLocaleString()} and roughly $${Math.round(rehab).toLocaleString()} in needed work, I’m at $${calculatedOffer.toLocaleString()} cash, as-is, 5-day inspection, 21-day close, and we cover standard buyer closing costs."`;
+    scriptEl.innerText = `"With fully renovated comps around $${Math.round(arv).toLocaleString()} and roughly $${Math.round(rehab).toLocaleString()} in needed work, I’m at $${calculatedOffer.toLocaleString()} cash, as is, 1% EMD, 7 day inspection, 21 days or sooner close, and we cover standard buyer closing costs."`;
   }
 }
 
@@ -4133,7 +4829,8 @@ async function downloadLoiPdfFromAnalyzer() {
     recipient_email: email,
     purchase_price: offerAmount,
     escrow_deposit: Math.round(offerAmount * 0.01),
-    inspection_days: 5,
+    inspection_days: 7,
+    closing_timeline: "21 days or sooner",
     closing_days: 21,
     buyer_name: "Peak Investments LLC"
   };
@@ -4187,13 +4884,19 @@ function switchDesk(desk) {
   const personaBadge = document.getElementById("activePersonaBadge");
 
   const unselectedCls = "px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 text-slate-400 hover:text-white cursor-pointer";
-  if (btnBrooke) btnBrooke.className = unselectedCls;
+  if (btnBrooke) btnBrooke.className = "hidden";
   if (btnLauren) btnLauren.className = unselectedCls;
   if (btnLana) btnLana.className = unselectedCls;
 
   if (brookeView) brookeView.classList.add("hidden");
   if (laurenView) laurenView.classList.add("hidden");
   if (lanaView) lanaView.classList.add("hidden");
+
+  const btnDor = document.getElementById("btnFloridaDorComps");
+  if (btnDor) {
+    if (desk === "LANA") btnDor.classList.remove("hidden");
+    else btnDor.classList.add("hidden");
+  }
 
   if (desk === "BROOKE") {
     if (btnBrooke) {
@@ -4202,7 +4905,7 @@ function switchDesk(desk) {
     if (brookeView) brookeView.classList.remove("hidden");
     if (personaBadge) {
       personaBadge.className = "px-3 py-1 rounded-xl bg-indigo-500/10 text-indigo-300 border border-indigo-500/30 text-xs font-bold flex items-center gap-1.5";
-      personaBadge.innerHTML = `<span>🌿 Brooke</span> <span class="text-slate-400 font-normal">&bull; Off-Market Lead Scout</span>`;
+      personaBadge.innerHTML = `<span>🌿 Brooke</span> <span class="text-slate-400 font-normal">&bull; Realtor Relations &amp; Pocket Deals</span>`;
     }
   } else if (desk === "LAUREN") {
     if (btnLauren) {
@@ -4211,7 +4914,7 @@ function switchDesk(desk) {
     if (laurenView) laurenView.classList.remove("hidden");
     if (personaBadge) {
       personaBadge.className = "px-3 py-1 rounded-xl bg-amber-500/10 text-amber-300 border border-amber-500/30 text-xs font-bold flex items-center gap-1.5";
-      personaBadge.innerHTML = `<span>🔨 Lauren</span> <span class="text-slate-400 font-normal">&bull; Trojan Horse Fixer Underwriter</span>`;
+      personaBadge.innerHTML = `<span>🔨 Lauren</span> <span class="text-slate-400 font-normal">&bull; Straight Line Fixer Underwriter</span>`;
     }
     loadFixers();
   } else if (desk === "LANA") {
@@ -4461,6 +5164,36 @@ function toggleAllFixerCards() {
   }
 }
 
+function highlightListingRemarks(rawRemarks) {
+  const escaped = escapeHtml(rawRemarks || "No public remarks provided.");
+  // Single-pass contextual highlighter:
+  // - Never matches "ac" inside other words like "replaced", "back", or "acre".
+  // - Reads words before and after system keywords to distinguish completed/new work from issues.
+  const combinedRegex = new RegExp(
+    [
+      // Group 1: Completed / new / replaced systems (green)
+      `(\\b(?:new(?:er)?\\s+(?:architectural\\s+|shingle\\s+|metal\\s+|tile\\s+|impact\\s+)?(?:a\\/c|ac|hvac|roof|plumbing|water\\s+heater|windows?)|(?:roof|a\\/c|ac|hvac|water\\s+heater|windows?|plumbing)\\s+(?:was\\s+|were\\s+)?(?:recently\\s+)?(?:replaced|updated|installed)(?:\\s+in\\s+20\\d{2})?|(?:roof|a\\/c|ac|hvac|water\\s+heater|windows?)\\s+(?:in\\s+)?20(?:1[5-9]|2\\d))\\b)`,
+      // Group 2: Explicit issue / old / broken systems (rose)
+      `(\\b(?:(?:not\\s+working|broken|old|original|leaking|damaged|bad|no)\\s+(?:a\\/c|ac|hvac|roof|plumbing)|(?:a\\/c|ac|hvac|roof|plumbing)\\s+(?:is\\s+)?(?:not\\s+working|broken|old|original|leaking|\\d{2}\\s+years?\\s+old|needs?\\s+(?:work|replac\\w*)))\\b)`,
+      // Group 3: Standalone whole-word AC / A/C with preceding word (amber)
+      `(\\b(?:[a-zA-Z0-9]+\\s+)?(?:a\\/c|ac)\\b)`,
+      // Group 4: Other investor / condition keywords as whole words (amber)
+      `(\\b(?:cash|as-is|as\\s+is|roof|hvac|plumbing|repairs?|handyman|tlc)\\b)`
+    ].join("|"),
+    "gi"
+  );
+
+  return escaped.replace(combinedRegex, (match, gDone, gIssue, gAc, gOther) => {
+    if (gDone) {
+      return `<span class="bg-emerald-500/25 text-emerald-200 px-1 rounded font-bold">${match}</span>`;
+    }
+    if (gIssue) {
+      return `<span class="bg-rose-500/25 text-rose-200 px-1 rounded font-bold">${match}</span>`;
+    }
+    return `<span class="bg-amber-500/30 text-amber-200 px-1 rounded font-bold">${match}</span>`;
+  });
+}
+
 function renderFixers(fixers) {
   const container = document.getElementById("fixersContainer");
   if (!container) return;
@@ -4501,7 +5234,15 @@ function renderFixers(fixers) {
 
     // Status Badge styling
     let statusBadge = `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-500/20 text-blue-300 border border-blue-500/30">🆕 NEW</span>`;
-    if (f.status === "OUTREACH_SENT") {
+    if (f.status === "Ready_for_Outreach") {
+      statusBadge = `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">✅ READY FOR OUTREACH</span>`;
+    } else if (f.status === "Needs_Human") {
+      statusBadge = `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40">⚠️ NEEDS HUMAN</span>`;
+    } else if (f.status === "OFFER_SENT") {
+      statusBadge = `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">📨 OFFER SENT</span>`;
+    } else if (f.status === "DEAD") {
+      statusBadge = `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-700/60 text-slate-400 border border-slate-600/40">⛔ DEAD</span>`;
+    } else if (f.status === "OUTREACH_SENT") {
       statusBadge = `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">📤 OUTREACH SENT</span>`;
     } else if (f.status === "STANDING_LOI_SENT" || f.standing_loi_sent) {
       statusBadge = `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">📄 STANDING LOI ACTIVE</span>`;
@@ -4509,27 +5250,29 @@ function renderFixers(fixers) {
       statusBadge = `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-purple-500/20 text-purple-300 border border-purple-500/30">💬 SOCRATIC: ${escapeHtml(f.current_node)}</span>`;
     }
 
-    // Socratic Stage indicator
+    // 4-step SMS Flow Stage indicator
     const socraticStages = [
-      { key: "OPENING_HOOK", label: "1. Hook" },
-      { key: "ASKED_REPAIR_SCOPE", label: "2. Scope" },
-      { key: "ASKED_REPAIR_COST", label: "3. Rehab $" },
-      { key: "ASKED_AGENT_ARV", label: "4. Resale ARV" },
-      { key: "MATH_PRESENTED", label: "5. Math Drop" }
+      { key: "OPENING_HOOK", label: "1. Opener" },
+      { key: "FOLLOW_UP", label: "2. Follow Up" },
+      { key: "PENCIL_OUT", label: "3. Pencil Out" },
+      { key: "OFFER_SENT", label: "4. Offer Sent" }
     ];
 
-    const currentStageKey = f.current_node || "OPENING_HOOK";
+    const legacyStageMap = {
+      ASKED_REPAIR_SCOPE: "FOLLOW_UP",
+      ASKED_REPAIR_COST: "FOLLOW_UP",
+      ASKED_AGENT_ARV: "FOLLOW_UP",
+      MATH_PRESENTED: "PENCIL_OUT"
+    };
+    const rawNode = f.current_node || "OPENING_HOOK";
+    const currentStageKey = legacyStageMap[rawNode] || rawNode;
     const messages = f.messages || [];
     const currentMsgCount = messages.length;
     const latestInbound = [...messages].reverse().find(m => m.direction === "INBOUND");
     const photoUrl = f.photo_url || "https://images.unsplash.com/photo-1570129477492-45c003edd2be?auto=format&fit=crop&w=600&q=80";
 
-    // Format Remarks with highlighting
-    let formattedRemarks = escapeHtml(f.remarks || "No public remarks provided.");
-    ["cash", "as-is", "as is", "roof", "hvac", "a/c", "ac", "plumbing", "repairs", "handyman", "tlc"].forEach(kw => {
-      const reg = new RegExp(`(${kw})`, "gi");
-      formattedRemarks = formattedRemarks.replace(reg, `<span class="bg-amber-500/30 text-amber-200 px-1 rounded font-bold">$1</span>`);
-    });
+    // Format Remarks with whole-word contextual highlighting (fixes AC matching inside "replaced"/"back")
+    const formattedRemarks = highlightListingRemarks(f.remarks);
 
     return `
       <div class="bg-slate-900/90 border border-slate-800 hover:border-slate-700 rounded-2xl shadow-lg transition overflow-hidden" id="fixer_card_${f.id}">
@@ -4581,9 +5324,6 @@ function renderFixers(fixers) {
                     <button type="button" onclick="event.stopPropagation(); quickEditFixerPhone('${f.id}')" class="px-2 py-0.5 rounded-md bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 text-[10px] font-bold transition flex items-center gap-1 cursor-pointer" title="Manually type agent phone number">
                       <span>📱 + Add Phone</span>
                     </button>
-                    <button type="button" id="btn_lookup_${f.id}" onclick="event.stopPropagation(); lookupFixerPhone('${f.id}')" class="px-2 py-0.5 rounded-md bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-500/30 text-indigo-300 text-[10px] font-bold transition flex items-center gap-1 cursor-pointer" title="Auto-find phone on Google/Realtor.com">
-                      <span>⚡ Find Phone</span>
-                    </button>
                     ${f.agent_name ? `
                       <a href="https://www.google.com/search?q=${encodeURIComponent((f.agent_name || '') + ' ' + (f.brokerage || '') + ' ' + (f.city || '') + ' FL realtor phone number')}" target="_blank" onclick="event.stopPropagation()" class="text-[10px] text-slate-400 hover:text-amber-300 underline" title="Search Google directly">
                         Google ↗
@@ -4599,11 +5339,21 @@ function renderFixers(fixers) {
                 ` : ''}
                 ${f.brokerage ? `<span class="text-slate-400 truncate max-w-[200px]">&bull; ${escapeHtml(f.brokerage)}</span>` : ''}
               </div>
+              ${f.status === "Needs_Human" && f.needs_human_reason ? `
+                <div class="text-[11px] text-rose-300 bg-rose-950/50 border border-rose-500/30 rounded-lg px-2.5 py-1 mt-1 truncate" title="${escapeHtml(f.needs_human_reason)}">
+                  <span class="font-bold">⚠️ Review Needed:</span> ${escapeHtml(f.needs_human_reason)}
+                </div>
+              ` : ''}
+              ${f.summary_for_outreach ? `
+                <div class="text-[11px] text-slate-300/90 mt-1 line-clamp-1" title="${escapeHtml(f.summary_for_outreach)}">
+                  <span class="text-cyan-300 font-semibold">📷 AI Photos:</span> ${escapeHtml(f.summary_for_outreach)}
+                </div>
+              ` : ''}
             </div>
           </div>
 
           <!-- Price & Target Offer Badges + Expand/Collapse Button -->
-          <div class="flex items-center justify-between w-full lg:w-auto gap-3 flex-shrink-0">
+          <div class="flex flex-wrap items-center justify-between w-full lg:w-auto gap-3 flex-shrink-0">
             <div class="flex items-center gap-3 bg-slate-950/60 p-3 rounded-xl border border-slate-800">
               <div class="text-right">
                 <div class="text-[10px] text-slate-400 uppercase font-semibold">List Price</div>
@@ -4624,6 +5374,12 @@ function renderFixers(fixers) {
               <button type="button" onclick="event.stopPropagation(); deleteFixer('${f.id}')" class="p-2.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/25 border border-rose-500/30 text-rose-400 hover:text-rose-300 text-xs font-bold transition flex items-center gap-1 cursor-pointer shadow-sm" title="Delete Property Card">
                 <span>🗑️</span>
               </button>
+
+              <button type="button" data-fixer-call-id="${escapeHtml(f.id)}" onclick="event.stopPropagation(); openFixerCallHud(this.dataset.fixerCallId, this)" class="px-3.5 py-2.5 rounded-xl bg-purple-600/25 hover:bg-purple-600/40 border border-purple-400/50 text-purple-200 text-xs font-bold transition cursor-pointer" title="Open this property's call notes and conversation">📞 FIXER CALL HUD</button>
+
+              <button type="button" data-get-arv-id="${escapeHtml(f.id)}" onclick="event.stopPropagation(); getFixerArv('${f.id}', this)" class="px-3.5 py-2.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/50 text-cyan-200 text-xs font-bold transition cursor-pointer shadow-sm" title="Run Florida Real Estate Underwriter for ARV, sold comps & rehab tier">📊 Get ARV</button>
+
+              <button type="button" onclick="event.stopPropagation(); openFixerContractModal('${f.id}')" class="px-3.5 py-2.5 rounded-xl bg-purple-500/20 hover:bg-purple-500/35 border border-purple-400/50 text-purple-200 text-xs font-bold transition cursor-pointer shadow-sm" title="Prepare Pre-Filled Florida FAR/BAR As-Is Contract (Peak Investments LLC)">🖋️ FAR/BAR</button>
 
               <!-- Sleek Expand / Collapse Button -->
               <button type="button" id="btn_chevron_${f.id}" onclick="event.stopPropagation(); toggleFixerCard('${f.id}')" class="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 hover:border-amber-500/50 border border-slate-700 text-amber-300 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-sm">
@@ -4675,16 +5431,27 @@ function renderFixers(fixers) {
           </p>
         </div>
 
-        <!-- NATE BARGER UNDERWRITING CALCULATOR WIDGET -->
-        <div class="bg-[#0b1220] border border-slate-800 rounded-xl p-4 space-y-3">
-          <div class="flex items-center justify-between">
+        <!-- 407FLIPS DEAL CALCULATOR & UNDERWRITING WIDGET -->
+        <div class="bg-[#0b1220] border border-amber-500/40 rounded-xl p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center gap-2">
-              <span class="text-amber-400 font-bold text-xs">🧮 Nate Barger Formula Underwriting</span>
-              <span class="text-[10px] text-slate-400">(ARV - Repairs - 9% Fees - Margin - WS)</span>
+              <span class="text-amber-400 font-bold text-xs">🧮 407flips Deal Calculator (John's Standard)</span>
+              <span class="text-[10px] text-slate-400">(ARV - Rehab - 9% Fees - 15% Profit = Dispo / MAO)</span>
             </div>
-            <button type="button" onclick="saveFixerUnderwriting('${f.id}')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-[11px] font-semibold transition cursor-pointer">
-              <span>💾 Save Underwriting</span>
-            </button>
+            <div class="flex items-center gap-2">
+              <button type="button" data-get-arv-id="${escapeHtml(f.id)}" onclick="getFixerArv('${f.id}', this)" class="px-3 py-1 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/35 text-cyan-200 border border-cyan-400/50 font-bold text-[11px] shadow-sm transition cursor-pointer flex items-center gap-1" title="Run Florida Real Estate Underwriter for ARV, sold comps & rehab tier">
+                <span>📊 Get ARV</span>
+              </button>
+              <button type="button" data-calc-407-id="${escapeHtml(f.id)}" onclick="open407CalculatorModal('${f.id}')" class="px-3 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 text-emerald-200 border border-emerald-400/50 font-bold text-[11px] shadow-sm transition cursor-pointer flex items-center gap-1" title="Open John's 407-Flips Calculator (sheet rehab tiers, $10k default wholesale fee, contract adjustments)">
+                <span>🧮 Calculator</span>
+              </button>
+              <button type="button" onclick="openUnderwrite407FlipsForLauren('${f.id}')" class="px-3 py-1 rounded-lg bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 text-slate-950 font-black text-[11px] shadow-sm transition cursor-pointer flex items-center gap-1">
+                <span>⚡ 407 Report</span>
+              </button>
+              <button type="button" onclick="saveFixerUnderwriting('${f.id}')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-[11px] font-semibold transition cursor-pointer">
+                <span>💾 Save</span>
+              </button>
+            </div>
           </div>
 
           <!-- Inputs Grid -->
@@ -4772,13 +5539,136 @@ function renderFixers(fixers) {
             </div>
           </div>
 
+          ${(() => {
+            const arvUw = f.arv_underwriting;
+            if (!arvUw) return '';
+            const comps = Array.isArray(arvUw.comps) ? arvUw.comps : [];
+            const sanityWarnings = Array.isArray(arvUw.sanity_warnings) ? arvUw.sanity_warnings : [];
+            const isFlagged = Boolean(arvUw.arv_below_as_is_flag) || sanityWarnings.length > 0;
+            const completedCapex = Array.isArray(arvUw.completed_capex) ? arvUw.completed_capex : [];
+            return `
+              <div class="mt-2 pt-3 border-t ${isFlagged ? 'border-rose-500/50' : 'border-cyan-500/30'} space-y-2.5" id="fixer_arv_result_${f.id}">
+                ${isFlagged ? `
+                  <div class="bg-rose-500/15 border border-rose-500/50 rounded-lg px-3 py-2 text-xs text-rose-200 space-y-1">
+                    <div class="font-bold text-rose-300">🚨 ARV Sanity Check Flagged — Review Before Accepting</div>
+                    ${(sanityWarnings.length ? sanityWarnings : ['Adjusted ARV came in below the As-Is Floor comp.']).map(w => `<div class="text-[11px]">• ${escapeHtml(w)}</div>`).join('')}
+                  </div>
+                ` : ''}
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="flex flex-wrap items-center gap-2 text-xs">
+                    <span class="px-2 py-0.5 rounded ${isFlagged ? 'bg-rose-500/20 text-rose-300 border-rose-500/40' : 'bg-cyan-500/20 text-cyan-300 border-cyan-500/30'} border font-bold">📊 Median ARV: $${Math.round(arvUw.arv || 0).toLocaleString()}</span>
+                    <span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30 font-bold">🛠️ ${escapeHtml(arvUw.rehab_tier || 'Partial')} ($${Math.round(arvUw.rehab_per_sqft || 55)}/sqft)</span>
+                    <span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-bold">🎯 MAO: $${Math.round(arvUw.mao || 0).toLocaleString()}</span>
+                    ${completedCapex.length > 0 ? `<span class="px-2 py-0.5 rounded bg-slate-800 text-emerald-300 border border-emerald-500/30 text-[10px] font-semibold">✓ Done: ${escapeHtml(completedCapex.join(', '))}</span>` : ''}
+                  </div>
+                  ${arvUw.updated_at ? `<span class="text-[10px] text-slate-500 font-mono">Updated ${escapeHtml(arvUw.updated_at)}</span>` : ''}
+                </div>
+                ${arvUw.one_line_justification ? `
+                  <div class="text-[11px] text-cyan-100/90 bg-slate-900/80 border border-slate-800 rounded-lg px-3 py-2">
+                    <span class="font-bold text-cyan-300">Justification:</span> ${escapeHtml(arvUw.one_line_justification)}
+                  </div>
+                ` : ''}
+                ${comps.length > 0 ? `
+                  <div class="overflow-x-auto rounded-lg border border-slate-800">
+                    <table class="w-full text-left text-[11px] text-slate-300">
+                      <thead class="bg-slate-900 text-[10px] uppercase text-slate-400">
+                        <tr>
+                          <th class="px-2.5 py-1.5">Role</th>
+                          <th class="px-2.5 py-1.5">Address</th>
+                          <th class="px-2.5 py-1.5">Finish</th>
+                          <th class="px-2.5 py-1.5">Sold</th>
+                          <th class="px-2.5 py-1.5 text-right">Dist</th>
+                          <th class="px-2.5 py-1.5 text-right">Bd/Ba</th>
+                          <th class="px-2.5 py-1.5 text-right">Sqft</th>
+                          <th class="px-2.5 py-1.5 text-right">Yr</th>
+                          <th class="px-2.5 py-1.5 text-right">Price</th>
+                          <th class="px-2.5 py-1.5 text-right">Adj</th>
+                          <th class="px-2.5 py-1.5 text-right">Adj ARV</th>
+                        </tr>
+                      </thead>
+                      <tbody class="divide-y divide-slate-800/80 bg-slate-950/60">
+                        ${comps.map(c => {
+                          const adj = Number(c.net_adjustment || 0);
+                          const adjStr = adj === 0 ? '$0' : (adj > 0 ? `+$${adj.toLocaleString()}` : `-$${Math.abs(adj).toLocaleString()}`);
+                          const fin = (c.finish_level || (c.is_as_is ? 'as_is' : 'unverified')).toLowerCase();
+                          const finBadge = fin === 'renovated'
+                            ? '<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-semibold">Renovated</span>'
+                            : (fin === 'fixer' || fin === 'dated' || c.is_as_is
+                              ? `<span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] font-semibold">${escapeHtml(fin === 'as_is' ? 'As-Is' : fin)}</span>`
+                              : '<span class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 text-[10px]">Unverified</span>');
+                          return `
+                            <tr class="${c.is_as_is ? 'bg-amber-950/20' : ''}">
+                              <td class="px-2.5 py-1.5 font-semibold ${c.is_as_is ? 'text-amber-300' : 'text-cyan-300'} whitespace-nowrap">${escapeHtml(c.role || (c.is_as_is ? 'As-Is' : 'Comp'))}</td>
+                              <td class="px-2.5 py-1.5">
+                                <div>${c.url ? `<a href="${escapeHtml(c.url)}" target="_blank" class="text-cyan-300 hover:underline">${escapeHtml(c.address || '')}</a>` : escapeHtml(c.address || '')}</div>
+                                ${c.finish_notes ? `<div class="text-[10px] text-slate-400 leading-snug mt-0.5 max-w-[280px]">${escapeHtml(c.finish_notes)}</div>` : ''}
+                              </td>
+                              <td class="px-2.5 py-1.5 whitespace-nowrap" title="${escapeHtml(c.finish_notes || '')}">${finBadge}</td>
+                              <td class="px-2.5 py-1.5 font-mono whitespace-nowrap">${escapeHtml(c.sold_date || '')}</td>
+                              <td class="px-2.5 py-1.5 text-right font-mono">${c.distance_miles != null ? Number(c.distance_miles).toFixed(2) + 'mi' : '-'}</td>
+                              <td class="px-2.5 py-1.5 text-right font-mono">${c.beds || '-'}/${c.baths || '-'}</td>
+                              <td class="px-2.5 py-1.5 text-right font-mono">${c.sqft ? Number(c.sqft).toLocaleString() : '-'}</td>
+                              <td class="px-2.5 py-1.5 text-right font-mono">${c.year_built || '-'}</td>
+                              <td class="px-2.5 py-1.5 text-right font-mono">$${Math.round(c.price || 0).toLocaleString()}</td>
+                              <td class="px-2.5 py-1.5 text-right font-mono ${adj > 0 ? 'text-emerald-400' : adj < 0 ? 'text-rose-400' : 'text-slate-400'}">${adjStr}</td>
+                              <td class="px-2.5 py-1.5 text-right font-mono font-bold text-white">$${Math.round(c.adjusted_price || 0).toLocaleString()}</td>
+                            </tr>
+                          `;
+                        }).join('')}
+                      </tbody>
+                    </table>
+                  </div>
+                ` : ''}
+              </div>
+            `;
+          })()}
+
+          <!-- STAGE 1 AI PHOTO FINDINGS, RED FLAGS & GUARDRAIL NOTES -->
+          ${(() => {
+            const summary = (f.summary_for_outreach || '').trim();
+            const flags = Array.isArray(f.red_flags) ? f.red_flags.filter(Boolean) : [];
+            const triage = f.stage1_triage || {};
+            const nhReason = (f.needs_human_reason || '').trim();
+            if (!summary && flags.length === 0 && !nhReason) return '';
+            const levelLabel = triage.rehab_level ? String(triage.rehab_level).toUpperCase() : '';
+            const confLabel = triage.confidence_score ? `${triage.confidence_score}% conf` : '';
+            return `
+              <div class="mt-3 p-3 rounded-xl bg-slate-950/75 border border-indigo-500/30 space-y-2">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-[11px] font-bold text-indigo-300 uppercase tracking-wide">📷 AI Photo Inspection & Underwriter Notes</span>
+                    ${levelLabel ? `<span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[10px] font-bold">${escapeHtml(levelLabel)}</span>` : ''}
+                    ${confLabel ? `<span class="px-2 py-0.5 rounded bg-slate-800 text-slate-300 text-[10px] font-mono">${escapeHtml(confLabel)}</span>` : ''}
+                  </div>
+                  ${triage.photos_analyzed ? `<span class="text-[10px] text-slate-500 font-mono">${triage.photos_analyzed} photos inspected</span>` : ''}
+                </div>
+                ${nhReason ? `
+                  <div class="p-2 rounded-lg bg-rose-950/70 border border-rose-500/40 text-xs text-rose-200">
+                    <span class="font-bold text-rose-300">⚠️ Guardrail / Human Review Reason:</span> ${escapeHtml(nhReason)}
+                  </div>
+                ` : ''}
+                ${summary ? `
+                  <div class="text-xs text-slate-200 leading-relaxed bg-slate-900/70 border border-slate-800 rounded-lg px-3 py-2">
+                    <span class="font-semibold text-cyan-300">Photo Summary:</span> ${escapeHtml(summary)}
+                  </div>
+                ` : ''}
+                ${flags.length > 0 ? `
+                  <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
+                    <span class="text-[10px] font-bold text-rose-300 uppercase mr-1">Red Flags:</span>
+                    ${flags.map(fl => `<span class="px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-200 border border-rose-500/30 text-[10px]">🚩 ${escapeHtml(fl)}</span>`).join('')}
+                  </div>
+                ` : ''}
+              </div>
+            `;
+          })()}
+
         </div>
 
         <!-- SOCRATIC TROJAN HORSE & OUTREACH CONTROL -->
         <div class="space-y-2.5">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center gap-1.5 text-xs">
-              <span class="text-amber-400 font-bold">🐴 Trojan Horse Flow:</span>
+              <span class="text-amber-400 font-bold">⚡ Straight Line Flow:</span>
               <div class="flex items-center gap-1">
                 ${socraticStages.map(s => {
                   const isActive = currentStageKey === s.key;
@@ -4849,12 +5739,18 @@ function renderFixers(fixers) {
               <span>🗑️ Remove Fixer</span>
             </button>
 
-            <div class="flex items-center gap-2">
-              <button type="button" onclick="sendFixerStandingLoi('${f.id}')" class="px-4 py-2 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow" title="Send Official Standing Written LOI with 30-Day Open Term & Page 12 Commission Guarantee">
-                <span>📄 Send Standing LOI + SMS</span>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" onclick="open407CalculatorModal('${f.id}')" class="px-4 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer" title="Adjust MAO & wholesale fee for the contract (407-Flips Calculator)">
+                <span>🧮 Calculator</span>
               </button>
-              <button type="button" onclick="sendFixerSms('${f.id}')" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition flex items-center gap-1.5 shadow-lg shadow-emerald-600/30 cursor-pointer">
-                <span>🚀 Send SMS via Phone</span>
+              <button type="button" onclick="openEmailModal('${f.id}')" class="px-4 py-2 rounded-xl bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-400 border border-cyan-500/20 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer" title="Send Email Offer (SMTP2GO)">
+                <span>✉️ Send Email Offer</span>
+              </button>
+              <button type="button" onclick="sendFixerStandingLoi('${f.id}')" class="px-4 py-2 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow" title="Send short LOI offer SMS to listing agent's cell">
+                <span>💬 Send LOI SMS</span>
+              </button>
+              <button type="button" onclick="openFixerContractModal('${f.id}')" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition flex items-center gap-1.5 shadow-lg shadow-emerald-600/30 cursor-pointer" title="Open pre-filled FAR/BAR contract modal to email Contract + Comps + auto-send heads-up SMS">
+                <span>✉️ Contract + Comps + SMS</span>
               </button>
             </div>
           </div>
@@ -4927,7 +5823,7 @@ function calculateFixerMaoLive(fixerId) {
 async function saveFixerUnderwriting(fixerId) {
   const arv = parseFloat(document.getElementById(`fixer_arv_${fixerId}`)?.value) || 250000;
   const sqft = parseFloat(document.getElementById(`fixer_sqft_${fixerId}`)?.value) || 1200;
-  const rehabRate = parseFloat(document.getElementById(`fixer_rehab_slider_${fixerId}`)?.value) || 40;
+  const rehabRate = parseFloat(document.getElementById(`fixer_rehab_slider_${fixerId}`)?.value) || 35;
   const margin = parseFloat(document.getElementById(`fixer_margin_${fixerId}`)?.value) || 0.15;
   const wsFee = parseFloat(document.getElementById(`fixer_ws_${fixerId}`)?.value) || 0;
 
@@ -4939,7 +5835,7 @@ async function saveFixerUnderwriting(fixerId) {
   if (document.getElementById(`fixer_ht_elec_${fixerId}`)?.checked) highTicketTotal += 4000;
 
   try {
-    const res = await fetch("/api/fixers/calculate-mao", {
+    const res = await fetch(`/api/fixers/${encodeURIComponent(fixerId)}/apply-calculator`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -4954,15 +5850,211 @@ async function saveFixerUnderwriting(fixerId) {
         wholesale_fee: wsFee
       })
     });
-    const calc = await res.json();
+    const data = await res.json();
+    const calc = data.calc || data;
 
-    const fixer = allFixers.find(f => f.id === fixerId);
-    if (fixer) {
-      fixer.underwriting = calc;
+    const idx = allFixers.findIndex(f => f.id === fixerId);
+    if (idx !== -1 && data.fixer) {
+      allFixers[idx] = data.fixer;
+    } else if (idx !== -1) {
+      allFixers[idx].underwriting = calc;
     }
-    alert(`✓ Underwriting saved!\nTarget Cash MAO: $${Math.round(calc.offer_price).toLocaleString()}`);
+    alert(`✓ Underwriting saved!\nDispo / MAO: $${Math.round(calc.dispo_target ?? calc.offer_price).toLocaleString()}\nOffer Price: $${Math.round(calc.offer_price).toLocaleString()}`);
   } catch (err) {
     alert("Error saving underwriting: " + err.message);
+  }
+}
+
+// =========================================================================
+// 407-FLIPS CALCULATOR (JOHN'S SHEET — POST-OFFER / CONTRACT ADJUSTMENTS)
+// =========================================================================
+
+const CALC407_SHEET_RATES = [0, 25, 30, 35, 40, 45, 50, 55, 60, 65, 75, 125, 150, 175];
+
+function _nearestSheetRate(rate) {
+  const num = Number(rate);
+  if (!Number.isFinite(num)) return 35;
+  return CALC407_SHEET_RATES.reduce((best, r) => (Math.abs(r - num) < Math.abs(best - num) ? r : best), 35);
+}
+
+function open407CalculatorModal(fixerId = null) {
+  const fixer = fixerId ? (allFixers || []).find(f => f.id === fixerId) : null;
+  document.getElementById("calc407FixerId").value = fixer ? fixer.id : "";
+
+  const uw = fixer?.underwriting || {};
+  const arvUw = fixer?.arv_underwriting || {};
+
+  const addressEl = document.getElementById("calc407Address");
+  const curMaoEl = document.getElementById("calc407CurrentMao");
+  const applyBtn = document.getElementById("btnApply407Calc");
+
+  if (fixer) {
+    if (addressEl) addressEl.innerText = `${fixer.address || "Property"}${fixer.city ? `, ${fixer.city}` : ""}`;
+    const existingMao = uw.dispo_target ?? uw.offer_price ?? 0;
+    if (curMaoEl) curMaoEl.innerText = existingMao > 0 ? `$${Math.round(existingMao).toLocaleString()}` : "—";
+    if (applyBtn) applyBtn.classList.remove("hidden");
+  } else {
+    if (addressEl) addressEl.innerText = "Standalone 407-Flips Calculation";
+    if (curMaoEl) curMaoEl.innerText = "—";
+    if (applyBtn) applyBtn.classList.add("hidden");
+  }
+
+  const arvVal = fixer
+    ? (fixer.effective_arv || uw.arv || arvUw.arv || fixer.redfin_estimate || fixer.list_price || 250000)
+    : 250000;
+  const sqftVal = fixer ? (fixer.sqft || uw.sqft || 1500) : 1500;
+  const rateVal = fixer ? _nearestSheetRate(uw.rehab_per_sqft ?? arvUw.rehab_per_sqft ?? 35) : 35;
+  const htVal = fixer ? (uw.high_ticket_total ?? arvUw.high_ticket_total ?? 0) : 0;
+
+  document.getElementById("calc407Arv").value = Math.round(arvVal);
+  document.getElementById("calc407Sqft").value = Math.round(sqftVal);
+  document.getElementById("calc407ProfitPct").value = 15;
+  document.getElementById("calc407RehabTier").value = String(rateVal);
+
+  ["calc407HtRoof", "calc407HtHvac", "calc407HtRepipe", "calc407HtWh", "calc407HtElec"].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.checked = false;
+  });
+  document.getElementById("calc407HtCustom").value = Math.round(htVal);
+
+  // Wholesale fee defaults to $10,000 per John's calculator (adjustable up/down or to $0)
+  document.getElementById("calc407WholesaleFee").value = 10000;
+
+  recalc407SheetLive();
+  openModal("calc407Modal");
+}
+
+function setCalc407WholesaleFee(val) {
+  const input = document.getElementById("calc407WholesaleFee");
+  if (input) {
+    input.value = val;
+    recalc407SheetLive();
+  }
+}
+
+function recalc407SheetLive() {
+  const arv = Math.max(0, parseFloat(document.getElementById("calc407Arv")?.value) || 0);
+  const sqft = Math.max(0, parseFloat(document.getElementById("calc407Sqft")?.value) || 0);
+  const tierSel = document.getElementById("calc407RehabTier");
+  const rate = Math.max(0, parseFloat(tierSel?.value) || 0);
+  const profitPct = Math.max(0, parseFloat(document.getElementById("calc407ProfitPct")?.value) || 15) / 100.0;
+  const wsFee = Math.max(0, parseFloat(document.getElementById("calc407WholesaleFee")?.value) || 0);
+
+  let highTicket = Math.max(0, parseFloat(document.getElementById("calc407HtCustom")?.value) || 0);
+  if (document.getElementById("calc407HtRoof")?.checked) highTicket += 12500;
+  if (document.getElementById("calc407HtHvac")?.checked) highTicket += 6000;
+  if (document.getElementById("calc407HtRepipe")?.checked) highTicket += 15000;
+  if (document.getElementById("calc407HtWh")?.checked) highTicket += 3000;
+  if (document.getElementById("calc407HtElec")?.checked) highTicket += 4000;
+
+  const rehabCost = (sqft * rate) + highTicket;
+  const closing = arv * 0.02;
+  const carrying = arv * 0.02;
+  const commission = arv * 0.05;
+  const totalFees = closing + carrying + commission;
+  const flipperProfit = arv * profitPct;
+
+  // Dispo Price = MAO (wholesale fee is NOT subtracted from MAO)
+  const dispoMao = Math.max(0, arv - rehabCost - totalFees - flipperProfit);
+  // Offer / Contract Price = Dispo Price - Wholesale Fee
+  const offerPrice = Math.max(0, dispoMao - wsFee);
+
+  const badge = document.getElementById("calc407RehabRateBadge");
+  if (badge) badge.innerText = `$${rate}/sqft`;
+
+  document.getElementById("calc407OutRehab").innerText = `$${Math.round(rehabCost).toLocaleString()}`;
+  document.getElementById("calc407OutFees").innerText = `$${Math.round(totalFees).toLocaleString()}`;
+  document.getElementById("calc407OutProfit").innerText = `$${Math.round(flipperProfit).toLocaleString()}`;
+  document.getElementById("calc407OutMao").innerText = `$${Math.round(dispoMao).toLocaleString()}`;
+  document.getElementById("calc407OutOffer").innerText = `$${Math.round(offerPrice).toLocaleString()}`;
+  document.getElementById("calc407OutOfferNote").innerText = `Dispo Price ($${Math.round(dispoMao).toLocaleString()}) − $${Math.round(wsFee).toLocaleString()} Wholesale Fee`;
+
+  return {
+    arv,
+    sqft,
+    rate,
+    tierLabel: tierSel?.selectedOptions?.[0]?.dataset?.label || "M.G. Cosmetics",
+    highTicket,
+    rehabCost,
+    totalFees,
+    flipperProfit,
+    profitPct,
+    dispoMao,
+    wsFee,
+    offerPrice
+  };
+}
+
+async function apply407CalculatorToDeal() {
+  const fixerId = document.getElementById("calc407FixerId")?.value;
+  if (!fixerId) {
+    closeModal("calc407Modal");
+    return;
+  }
+  const vals = recalc407SheetLive();
+  try {
+    const res = await fetch(`/api/fixers/${encodeURIComponent(fixerId)}/apply-calculator`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        arv: vals.arv,
+        sqft: vals.sqft,
+        rehab_per_sqft: vals.rate,
+        rehab_tier: vals.tierLabel,
+        high_ticket_total: vals.highTicket,
+        closing_cost_pct: 0.02,
+        carrying_cost_pct: 0.02,
+        commission_pct: 0.05,
+        flipper_profit_pct: vals.profitPct,
+        wholesale_fee: vals.wsFee
+      })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || "Failed to save calculator numbers");
+    closeModal("calc407Modal");
+    await loadFixers();
+    alert(`✓ Applied 407-Flips Calculator for Contract!\nDispo / MAO: $${Math.round(data.calc.dispo_target).toLocaleString()}\nWholesale Fee: $${Math.round(data.calc.wholesale_fee).toLocaleString()}\nContract Offer Price: $${Math.round(data.calc.offer_price).toLocaleString()}`);
+  } catch (err) {
+    alert("Error applying calculator: " + err.message);
+  }
+}
+
+window.open407CalculatorModal = open407CalculatorModal;
+window.setCalc407WholesaleFee = setCalc407WholesaleFee;
+window.recalc407SheetLive = recalc407SheetLive;
+window.apply407CalculatorToDeal = apply407CalculatorToDeal;
+
+async function getFixerArv(fixerId, btnEl) {
+  const buttons = document.querySelectorAll(`[data-get-arv-id="${CSS.escape(fixerId)}"]`);
+  buttons.forEach(b => {
+    b.disabled = true;
+    b.dataset.origHtml = b.innerHTML;
+    b.innerHTML = '<span>⏳ Running ARV...</span>';
+  });
+
+  try {
+    const res = await fetch(`/api/fixers/${encodeURIComponent(fixerId)}/get-arv`, {
+      method: "POST"
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(data.detail || data.message || `HTTP ${res.status}`);
+    }
+
+    if (data.fixer) {
+      const idx = allFixers.findIndex(f => f.id === fixerId);
+      if (idx !== -1) {
+        allFixers[idx] = data.fixer;
+      }
+    }
+    expandedFixerIds.add(fixerId);
+    filterFixersList();
+  } catch (err) {
+    alert("Get ARV failed: " + err.message);
+    buttons.forEach(b => {
+      b.disabled = false;
+      if (b.dataset.origHtml) b.innerHTML = b.dataset.origHtml;
+    });
   }
 }
 
@@ -5027,7 +6119,7 @@ async function sendFixerStandingLoi(fixerId) {
 
   const offerVal = (fixer.underwriting && fixer.underwriting.offer_price) || 120000;
 
-  if (!confirm(`📄 SEND STANDING WRITTEN LOI:\n\nProperty: ${fixer.address}\nListing Agent: ${fixer.agent_name || 'Agent'} (${fixer.agent_email || 'No email'})\nOffer Amount: $${Math.round(offerVal).toLocaleString()} NET CASH\n\nTerms included:\n• 30-Day Standing Validity\n• Full Page 12 Commission Guarantee\n• Companion SMS alert to listing agent\n\nProceed with dispatch?`)) {
+  if (!confirm(`💬 SEND LOI SMS:\n\nProperty: ${fixer.address}\nListing Agent: ${fixer.agent_name || 'Agent'} (${fixer.agent_phone || 'No phone'})\nOffer Amount: $${Math.round(offerVal).toLocaleString()} NET CASH\n\nSends the short LOI offer SMS only (no email).\n\nProceed with dispatch?`)) {
     return;
   }
 
@@ -5037,10 +6129,10 @@ async function sendFixerStandingLoi(fixerId) {
     });
     const data = await res.json();
     if (data.status === "success") {
-      alert(`✓ Official Standing LOI sent successfully!\n\nEmail: ${data.email_res.status}\nSMS: ${data.sms_res.status}`);
+      alert(`✓ LOI SMS sent successfully!\n\nSMS: ${data.sms_res ? data.sms_res.status : 'sent'}`);
       await loadFixers();
     } else {
-      alert("Error sending Standing LOI: " + JSON.stringify(data));
+      alert("Error sending LOI SMS: " + (data.message || JSON.stringify(data)));
     }
   } catch (err) {
     alert("Network error: " + err.message);
@@ -5137,7 +6229,7 @@ async function submitFixerInbound() {
     if (resBox && data.eval) {
       resBox.classList.remove("hidden");
       if (badge) badge.innerText = data.eval.node || "NEXT_STEP";
-      if (reason) reason.innerText = data.eval.reason || "Trojan Horse evaluation complete.";
+      if (reason) reason.innerText = data.eval.reason || "Straight Line evaluation complete.";
       if (suggested) suggested.innerText = data.eval.reply_text || "No reply suggested.";
     }
 
@@ -5175,59 +6267,59 @@ async function deleteFixer(fixerId) {
   }
 }
 
-async function clearEntireFixerDesk() {
-  const count = allFixers ? allFixers.length : 0;
-  const msg = count > 0 
-    ? `⚠️ ARE YOU SURE YOU WANT TO CLEAR LAUREN'S DESK?\n\nThis will remove all ${count} fixer listings from Lauren's Desk so you can start completely fresh.\n\nThis action cannot be undone.`
-    : `⚠️ Clear and reset Lauren's Desk on the server to start fresh?`;
+let clearingDesk = false;
 
-  if (!confirm(msg)) {
-    return;
+async function clearEntireDesk(desk) {
+  if (clearingDesk) return;
+  const config = {
+    BROOKE: { name: "Brooke", url: "/api/agents/clear", button: "btnClearBrookeDesk", records: "agents and their listings" },
+    LAUREN: { name: "Lauren", url: "/api/fixers/clear", button: "btnClearLaurenDesk", records: "fixer listings" },
+    LANA: { name: "Lana", url: "/api/lana/lots/clear", button: "btnClearLanaDesk", records: "land listings" }
+  }[desk];
+  if (!config) return;
+  const warning = `Clear ${config.name}'s Desk?\n\nThis removes ALL ${config.records} and their saved outreach from this desk, including records hidden by filters. Any active outreach queue for this desk will be stopped.\n\nA local backup is saved first. The other desks and global opt-outs are kept. Messages already sent to phones cannot be recalled.\n\nContinue?`;
+  if (!confirm(warning)) return;
+
+  clearingDesk = true;
+  const button = document.getElementById(config.button);
+  const originalLabel = button?.innerHTML;
+  if (button) {
+    button.disabled = true;
+    button.textContent = "Clearing...";
   }
-
   try {
-    const res = await fetch("/api/fixers/clear", {
-      method: "POST"
-    });
-    
-    if (res.ok) {
-      allFixers = [];
-      filteredFixers = [];
-      
-      // Update UI elements directly
-      const headerBadge = document.getElementById("headerLaurenBadge");
-      if (headerBadge) headerBadge.innerText = "0";
-      const statCount = document.getElementById("statFixersCount");
-      if (statCount) statCount.innerText = "0";
-      const statAvgArv = document.getElementById("statFixersAvgArv");
-      if (statAvgArv) statAvgArv.innerText = "$0";
-      const statAvgMao = document.getElementById("statFixersAvgMao");
-      if (statAvgMao) statAvgMao.innerText = "$0";
-      const statLois = document.getElementById("statFixersLoiSent");
-      if (statLois) statLois.innerText = "0";
-      const countDisplay = document.getElementById("fixerCountDisplay");
-      if (countDisplay) countDisplay.innerText = "Showing 0 of 0 fixer listings";
-
-      populateFixerFilterDropdowns();
-      renderFixers([]);
-      
-      alert("✅ Lauren's Desk has been completely cleared. Ready for fresh Redfin scrapes!");
-    } else {
-      const delRes = await fetch("/api/fixers", { method: "DELETE" });
-      if (delRes.ok) {
-        allFixers = [];
-        filteredFixers = [];
-        populateFixerFilterDropdowns();
-        renderFixers([]);
-        alert("✅ Lauren's Desk has been completely cleared. Ready for fresh Redfin scrapes!");
-      } else {
-        alert("Failed to clear desk. Please check server logs.");
-      }
+    const res = await fetch(config.url, { method: "POST" });
+    const data = await res.json();
+    if (!res.ok || data.status !== "success") {
+      throw new Error(data.detail || data.message || "The desk could not be cleared.");
     }
+    if (desk === "BROOKE") {
+      selectedAgent = null;
+      closeAgentDrawer();
+      currentCounty = "ALL";
+      await loadCounties();
+      await loadAgents();
+    } else if (desk === "LAUREN") {
+      await loadFixers();
+    } else {
+      await loadLots();
+    }
+    await loadStats();
+    await pollDripStatus();
+    alert(`${config.name}'s Desk cleared. Removed ${data.removed_count} records.\nBackup: data/desk_backups/${data.backup_id}`);
   } catch (err) {
-    alert("Network error: " + err.message);
+    alert("Error clearing desk: " + err.message);
+  } finally {
+    clearingDesk = false;
+    if (button) {
+      button.disabled = false;
+      button.innerHTML = originalLabel;
+    }
   }
 }
+
+function clearEntireBrookeDesk() { return clearEntireDesk("BROOKE"); }
+function clearEntireFixerDesk() { return clearEntireDesk("LAUREN"); }
 window.clearEntireFixerDesk = clearEntireFixerDesk;
 
 function toggleFixerThread(fixerId) {
@@ -5267,66 +6359,33 @@ async function quickEditFixerPhone(fixerId) {
 }
 window.quickEditFixerPhone = quickEditFixerPhone;
 
-async function lookupFixerPhone(fixerId) {
-  const fixer = allFixers.find(f => f.id === fixerId);
-  const agentName = fixer ? (fixer.agent_name || "Agent") : "Agent";
-  const brokerage = fixer ? (fixer.brokerage || "") : "";
-  const city = fixer ? (fixer.city || "") : "";
+// --- BROOKE'S REALTOR NETWORK PHONE EDIT CONTROLLER ---
+async function quickEditAgentPhone(agentId) {
+  const agent = (allAgents || []).find(a => a.agent_id === agentId);
+  const currentPhone = agent ? (agent.phone || "") : "";
+  const agentName = agent ? (agent.full_name || "Agent") : "Agent";
 
-  const btn = document.getElementById(`btn_lookup_${fixerId}`);
-  const origHtml = btn ? btn.innerHTML : "";
-  if (btn) {
-    btn.disabled = true;
-    btn.innerHTML = `<span>⏳ Searching...</span>`;
-  }
+  const newPhone = prompt(`Enter cell/office phone number for ${agentName}:`, currentPhone);
+  if (newPhone === null) return;
+
+  const cleaned = newPhone.trim();
   try {
-    const res = await fetch(`/api/fixers/${fixerId}/lookup-phone`, { method: "POST" });
-    const d = await res.json();
-    if (d.status === "success" && d.phone) {
-      if (fixer) fixer.agent_phone = d.phone;
-      filterFixersList();
+    const res = await fetch(`/api/agent/${agentId}/edit`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ phone: cleaned })
+    });
+    if (res.ok) {
+      if (agent) agent.phone = cleaned;
+      await loadAgents();
     } else {
-      const gUrl = `https://www.google.com/search?q=${encodeURIComponent(agentName + ' ' + brokerage + ' ' + city + ' FL realtor phone number')}`;
-      if (confirm(`🔍 Web lookup didn't find a direct number.\n\nWould you like to open Google Search for "${agentName}" to grab their number?`)) {
-        window.open(gUrl, '_blank');
-        setTimeout(() => {
-          quickEditFixerPhone(fixerId);
-        }, 500);
-      }
+      alert("Failed to update phone number.");
     }
   } catch (err) {
-    alert("Lookup error: " + err.message);
-  } finally {
-    if (btn) {
-      btn.disabled = false;
-      btn.innerHTML = origHtml;
-    }
+    alert("Network error: " + err.message);
   }
 }
-window.lookupFixerPhone = lookupFixerPhone;
-
-async function lookupAllFixerPhones() {
-  const btn = document.querySelector('[title*="Search Google & Realtor.com"]');
-  const origText = btn ? btn.innerHTML : "";
-  if (btn) {
-    btn.disabled = true;
-    btn.innerHTML = `<span>⏳ Searching Web...</span>`;
-  }
-  try {
-    const res = await fetch("/api/fixers/lookup-all-phones", { method: "POST" });
-    const d = await res.json();
-    await loadFixers();
-    alert(d.message || "Lookup complete!");
-  } catch (err) {
-    alert("Batch lookup error: " + err.message);
-  } finally {
-    if (btn) {
-      btn.disabled = false;
-      btn.innerHTML = origText;
-    }
-  }
-}
-window.lookupAllFixerPhones = lookupAllFixerPhones;
+window.quickEditAgentPhone = quickEditAgentPhone;
 
 async function startDripQueue(desk) {
   const pacingEl = document.getElementById(desk === "BROOKE" ? "brookeDripPacing" : (desk === "LANA" ? "lanaDripPacing" : "laurenDripPacing"));
@@ -5490,7 +6549,7 @@ function renderDripStatus(s) {
       sub.innerText = deskName === "BROOKE" 
         ? "Paces natural carrier-safe outreach (60-120s random delay) across uncontacted agents in the background."
         : deskName === "LAUREN"
-        ? "Paces Trojan Horse opening hooks (60-120s random delay) across scraped Redfin fixers in the background."
+        ? "Paces Straight Line opening hooks (60-120s random delay) across scraped Redfin fixers in the background."
         : "Paces builder-framed opening hooks & doorbell texts (60-120s delay) across on-market infill land with zero hyphens.";
       
       btnStart.classList.remove("hidden");
@@ -5773,10 +6832,13 @@ function renderLots(lots) {
     const asking = lot.list_price || 0;
     const offerPrice = uw.offer_price || Math.round(asking * 0.60);
     const maxPayable = uw.max_payable || 0;
-    const passesRule = uw.passes_send_rule !== undefined ? uw.passes_send_rule : (offerPrice <= maxPayable);
+    const noCompsHold = Boolean(lot.no_comps_hold || uw.no_comps_flag || lot.status === "HOLD_NO_COMPS");
+    const passesRule = !noCompsHold && (uw.passes_send_rule !== undefined ? uw.passes_send_rule : (offerPrice <= maxPayable));
     const finishedValue = uw.finished_newbuild_value || 0;
     const buildPsf = uw.build_cost_psf || 165;
     const plannedSqft = uw.planned_sqft || 2000;
+    const localComps = Array.isArray(uw.comps) ? uw.comps : (Array.isArray(lot.comps_underwriting?.comps) ? lot.comps_underwriting.comps : []);
+    const hasLocalComps = uw.comp_source === "LOCAL_LAND_COMPS" || uw.comp_source === "LOCAL_NEWBUILD_COMPS";
 
     const isExpanded = lotExpandedCards.has(lot.id);
     const isThreadExpanded = lotExpandedThreads.has(lot.id);
@@ -5787,6 +6849,8 @@ function renderLots(lots) {
       statusPill = `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/40">📄 Standing LOI Sent</span>`;
     } else if (lot.doorbell_sent) {
       statusPill = `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">📱 Doorbell Sent</span>`;
+    } else if (noCompsHold) {
+      statusPill = `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-rose-500/20 text-rose-300 border border-rose-500/50">🛑 HOLD — No Comps</span>`;
     } else if (passesRule) {
       statusPill = `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">✅ 60% Offer ≤ Max Residual</span>`;
     } else {
@@ -5831,6 +6895,8 @@ function renderLots(lots) {
 
           <!-- Quick Action Buttons Top Right -->
           <div class="flex items-center gap-1.5 flex-wrap">
+            <button type="button" data-land-call-id="${escapeHtml(lot.id)}" onclick="event.stopPropagation(); openLandCallHud(this.dataset.landCallId, this)" class="px-3.5 py-2.5 rounded-xl bg-purple-600/25 hover:bg-purple-600/40 border border-purple-400/50 text-purple-200 text-xs font-bold transition cursor-pointer" title="Open this lot's call notes and conversation">📞 LAND CALL HUD</button>
+            <button type="button" data-get-comps-id="${escapeHtml(lot.id)}" onclick="event.stopPropagation(); getLotComps('${lot.id}', this)" class="px-3.5 py-2.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/50 text-cyan-200 text-xs font-bold transition cursor-pointer shadow-sm" title="Fetch sold new-build comps around this lot (same ZIP & nearby streets, last 12 months) and re-run residual underwriting">📊 Get Comps</button>
             <button type="button" id="lotToggleBtn_${lot.id}" onclick="toggleLotCard('${lot.id}')" class="px-2.5 py-1.5 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition cursor-pointer">
               ${isExpanded ? '▲ Less' : '▼ Details'}
             </button>
@@ -5852,23 +6918,38 @@ function renderLots(lots) {
           </div>
           <div class="bg-emerald-950/20 border border-emerald-500/20 rounded-lg p-1">
             <div class="text-[10px] text-emerald-400 font-sans uppercase font-semibold">Max Allowable Basis</div>
-            <div class="text-sm font-black text-emerald-300 mt-0.5">$${Math.round(maxPayable).toLocaleString()}</div>
+            <div class="text-sm font-black ${noCompsHold ? 'text-rose-300' : 'text-emerald-300'} mt-0.5">${noCompsHold ? 'HOLD' : '$' + Math.round(maxPayable).toLocaleString()}</div>
           </div>
           <div>
-            <div class="text-[10px] text-slate-500 font-sans uppercase">New-Build Target</div>
-            <div class="text-xs font-bold text-slate-300 mt-0.5">$${Math.round(finishedValue).toLocaleString()}</div>
+            <div class="text-[10px] text-slate-500 font-sans uppercase">Sold Land Comps</div>
+            <div class="text-xs font-bold ${noCompsHold ? 'text-rose-300' : (hasLocalComps ? 'text-cyan-300' : 'text-slate-300')} mt-0.5">
+              ${noCompsHold ? 'No Comps' : '$' + Math.round(uw.land_comp_value || finishedValue).toLocaleString()}
+            </div>
+            ${hasLocalComps ? `<div class="text-[9px] text-cyan-400/80 font-sans">${localComps.length} sold vacant lots</div>` : ''}
           </div>
           <div>
-            <div class="text-[10px] text-slate-500 font-sans uppercase">Build $/SqFt</div>
-            <div class="text-xs font-bold text-slate-300 mt-0.5">$${buildPsf}/sqft (${plannedSqft}sf)</div>
+            <div class="text-[10px] text-slate-500 font-sans uppercase">Lot Size</div>
+            <div class="text-xs font-bold text-slate-300 mt-0.5">${lot.lot_sqft ? Math.round(lot.lot_sqft).toLocaleString() + ' sf' : '-'} ${lot.lot_acres ? '(' + Number(lot.lot_acres).toFixed(2) + ' ac)' : ''}</div>
           </div>
           <div>
             <div class="text-[10px] text-slate-500 font-sans uppercase">Viability Send Rule</div>
-            <div class="text-xs font-bold ${passesRule ? 'text-emerald-400' : 'text-rose-400'} mt-0.5">
-              ${passesRule ? '✅ VIABLE' : '⚠️ DEFICIT'}
+            <div class="text-xs font-bold ${noCompsHold ? 'text-rose-400' : (passesRule ? 'text-emerald-400' : 'text-rose-400')} mt-0.5">
+              ${noCompsHold ? '🛑 HOLD (NO COMPS)' : (passesRule ? '✅ PASSES' : '⚠️ DOES NOT PASS')}
             </div>
           </div>
         </div>
+
+        ${noCompsHold ? `
+          <div class="bg-rose-500/15 border border-rose-500/40 rounded-xl p-3 text-xs text-rose-200 space-y-1">
+            <div class="font-bold text-rose-300 flex items-center gap-1.5">
+              <span>🛑</span>
+              <span>Hold Lot — No Comps (Probably No Buyers)</span>
+            </div>
+            <div class="text-[11px] text-rose-200/90 leading-relaxed">
+              ${escapeHtml(lot.hold_reason || uw.hold_reason || 'Fewer than 3 sold new builds found around this lot in the last 12 months. County median was not used to force it through.')}
+            </div>
+          </div>
+        ` : ''}
 
         <!-- Agent Details & Direct Actions Bar -->
         <div class="flex flex-wrap items-center justify-between gap-3 pt-1 border-t border-slate-800/60">
@@ -5891,9 +6972,6 @@ function renderLots(lots) {
                 <button type="button" onclick="quickEditLotPhone('${lot.id}')" class="px-2 py-0.5 rounded-md bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 text-[10px] font-bold transition flex items-center gap-1 cursor-pointer" title="Manually type agent phone">
                   <span>📱 + Add</span>
                 </button>
-                <button type="button" id="btn_lookup_lot_${lot.id}" onclick="lookupLotPhone('${lot.id}')" class="px-2 py-0.5 rounded-md bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-[10px] font-bold transition flex items-center gap-1 cursor-pointer" title="Auto-find phone on Redfin & Google/Realtor.com">
-                  <span>⚡ Find Phone</span>
-                </button>
                 ${lot.agent_name && lot.agent_name !== 'Listing Agent' ? `
                   <a href="https://www.google.com/search?q=${encodeURIComponent((lot.agent_name || '') + ' ' + (lot.brokerage || '') + ' ' + (lot.city || '') + ' FL realtor phone number')}" target="_blank" class="text-[10px] text-slate-400 hover:text-amber-300 underline" title="Search Google directly">
                     Google ↗
@@ -5901,24 +6979,32 @@ function renderLots(lots) {
                 ` : ''}
               `}
             </div>
-            ${lot.agent_email ? `
-              <div class="flex items-center gap-1">
-                <span class="text-slate-400">Email:</span>
-                <span class="text-slate-300 font-mono text-[11px]">${escapeHtml(lot.agent_email)}</span>
-              </div>
-            ` : ''}
+            <div class="flex items-center gap-1.5">
+              <span class="text-slate-400">Email:</span>
+              ${lot.agent_email ? `
+                <span class="text-cyan-300 font-mono text-[11px]">${escapeHtml(lot.agent_email)}</span>
+                <button type="button" onclick="quickEditLotEmail('${lot.id}')" class="text-[10px] text-slate-500 hover:text-cyan-300 px-1 cursor-pointer" title="Edit Agent Email">✏️</button>
+              ` : `
+                <button type="button" onclick="quickEditLotEmail('${lot.id}')" class="px-2 py-0.5 rounded-md bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/30 text-cyan-300 text-[10px] font-bold transition flex items-center gap-1 cursor-pointer" title="Add agent email without deleting lot">
+                  <span>✉️ + Email</span>
+                </button>
+              `}
+            </div>
           </div>
 
           <!-- Desk Action Buttons -->
           <div class="flex items-center gap-2 flex-wrap">
-            <button type="button" onclick="sendLotDoorbell('${lot.id}')" class="px-3 py-1.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-sm" title="Send direct cash offer SMS with 21-day close">
+            <button type="button" onclick="sendLotDoorbell('${lot.id}')" class="px-3 py-1.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-sm" title="Send cash offer SMS with key terms ($2,500 EMD, 14 day inspection, 30 day close)">
               <span>💬 Send Offer SMS</span>
             </button>
-            <button type="button" onclick="sendLotFormalLoiSms('${lot.id}')" class="px-3 py-1.5 rounded-xl bg-teal-600/20 hover:bg-teal-600/30 text-teal-300 border border-teal-500/30 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-sm" title="Send full written LOI terms via SMS text">
-              <span>📱 LOI via Text</span>
-            </button>
-            <button type="button" onclick="sendLotFormalLoiEmail('${lot.id}')" class="px-3 py-1.5 rounded-xl bg-cyan-600/20 hover:bg-cyan-600/30 text-cyan-300 border border-cyan-500/30 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-sm" title="Send formal written LOI email with full commission protected">
+            <button type="button" onclick="sendLotFormalLoiEmail('${lot.id}')" class="px-3 py-1.5 rounded-xl bg-cyan-600/20 hover:bg-cyan-600/30 text-cyan-300 border border-cyan-500/30 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-sm" title="Send cash offer email (auto-sends heads-up SMS on success)">
               <span>✉️ LOI via Email</span>
+            </button>
+            <button type="button" onclick="openLotContractModal('${lot.id}')" class="px-3 py-1.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/35 text-sky-200 border border-sky-400/50 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-sm" title="Prepare & email assignable Florida Vacant Land Cash Offer PDF + heads-up SMS">
+              <span>📄 Land Offer + SMS</span>
+            </button>
+            <button type="button" onclick="openLotContractModal('${lot.id}')" class="px-3 py-1.5 rounded-xl bg-purple-500/20 hover:bg-purple-500/35 text-purple-200 border border-purple-400/50 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-sm" title="Post-acceptance final contract (Download PDF or Send via PandaDoc)">
+              <span>🖋️ Final Contract</span>
             </button>
             <button type="button" onclick="openUnderwriteLotModal('${lot.id}')" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 text-xs font-semibold transition flex items-center gap-1 cursor-pointer">
               <span>📐 Underwrite</span>
@@ -5947,19 +7033,75 @@ function renderLots(lots) {
             <div>
               <strong class="text-slate-300">Underwriting Rationale:</strong>
               <p class="mt-1 text-[11px]">
-                Targeting new build resale of <strong>$${Math.round(finishedValue).toLocaleString()}</strong>. Standard structure cost: <strong>$${buildPsf}/sqft</strong> for a <strong>${plannedSqft} sqft</strong> home. Max allowable land basis: <strong>$${Math.round(maxPayable).toLocaleString()}</strong>.
+                ${uw.math_explanation ? escapeHtml(uw.math_explanation) : `Targeting new build resale of <strong>$${Math.round(finishedValue).toLocaleString()}</strong>. Standard structure cost: <strong>$${buildPsf}/sqft</strong> for a <strong>${plannedSqft} sqft</strong> home. Max allowable land basis: <strong>$${Math.round(maxPayable).toLocaleString()}</strong>.`}
               </p>
             </div>
             <div>
               <strong class="text-slate-300">Proposed Contract Terms:</strong>
               <ul class="mt-1 space-y-0.5 text-[11px] list-disc list-inside">
                 <li>$2,500 Earnest Money deposited upon contract</li>
-                <li>14-day feasibility study (survey &amp; utility checks)</li>
-                <li>${lot.close_days || 21}-day cash closing with verified funds</li>
-                <li>Full listing agent commission protected</li>
+                <li>14-day inspection to verify building plans with the city</li>
+                <li>${lot.close_days || 30} days or sooner cash closing with verified funds</li>
+                <li>Full listing agent commission protected (buyer pays closing)</li>
               </ul>
             </div>
           </div>
+
+          ${(hasLocalComps || noCompsHold || localComps.length > 0 || uw.math_explanation) ? `
+            <div class="bg-slate-950/80 border ${noCompsHold ? 'border-rose-500/40' : 'border-cyan-500/35'} rounded-xl p-3 space-y-2.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <span class="font-bold ${noCompsHold ? 'text-rose-300' : 'text-cyan-300'} text-xs">📊 Local Sold Vacant Land Comps (Last 12 Months)</span>
+                  ${uw.comp_source_label ? `<span class="text-[10px] px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700 font-mono">${escapeHtml(uw.comp_source_label)}</span>` : ''}
+                  ${uw.neighbor_houses_count != null ? `<span class="text-[10px] px-2 py-0.5 rounded ${uw.no_neighbors_flag ? 'bg-rose-950/80 text-rose-300 border-rose-500/40' : 'bg-emerald-950/70 text-emerald-300 border-emerald-500/40'} border font-mono">🏘️ ${uw.neighbor_houses_count} neighbors (~500ft)</span>` : ''}
+                </div>
+                <div class="text-[10px] text-slate-500 font-mono">
+                  ${uw.comps_updated_at ? `Updated ${escapeHtml(uw.comps_updated_at)}` : ''}
+                </div>
+              </div>
+              ${(uw.math_explanation || uw.hold_reason) ? `
+                <div class="text-[11px] ${noCompsHold ? 'text-rose-100/90 bg-rose-950/40 border-rose-500/30' : 'text-cyan-100/90 bg-slate-900/80 border-slate-800'} border rounded-lg px-3 py-2">
+                  <span class="font-bold ${noCompsHold ? 'text-rose-300' : 'text-cyan-300'}">Comping Notes:</span> ${escapeHtml(uw.math_explanation || uw.hold_reason)}
+                </div>
+              ` : ''}
+              ${localComps.length > 0 ? `
+                <div class="overflow-x-auto rounded-lg border border-slate-800">
+                  <table class="w-full text-[11px] text-left">
+                    <thead class="bg-slate-900/90 text-[10px] uppercase text-slate-400">
+                      <tr>
+                        <th class="px-2.5 py-1.5">Comp</th>
+                        <th class="px-2.5 py-1.5">Address</th>
+                        <th class="px-2.5 py-1.5">ZIP</th>
+                        <th class="px-2.5 py-1.5">Sold Date</th>
+                        <th class="px-2.5 py-1.5 text-right">Dist</th>
+                        <th class="px-2.5 py-1.5 text-right">Lot SqFt</th>
+                        <th class="px-2.5 py-1.5 text-right">Acres</th>
+                        <th class="px-2.5 py-1.5 text-right">Sold Price</th>
+                        <th class="px-2.5 py-1.5 text-right">$/Lot SqFt</th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-800/70 text-slate-200">
+                      ${localComps.map((c, idx) => `
+                        <tr>
+                          <td class="px-2.5 py-1.5 font-semibold text-cyan-300 whitespace-nowrap">${escapeHtml(c.role || ('Comp ' + (idx + 1)))}</td>
+                          <td class="px-2.5 py-1.5">${c.url ? `<a href="${escapeHtml(c.url)}" target="_blank" class="text-cyan-300 hover:underline">${escapeHtml(c.address || '')}</a>` : escapeHtml(c.address || '')}</td>
+                          <td class="px-2.5 py-1.5 font-mono text-slate-400">${escapeHtml(c.zip || '')}</td>
+                          <td class="px-2.5 py-1.5 font-mono whitespace-nowrap">${escapeHtml(c.sold_date || '')}</td>
+                          <td class="px-2.5 py-1.5 text-right font-mono">${c.distance_miles != null ? Number(c.distance_miles).toFixed(2) + 'mi' : '-'}</td>
+                          <td class="px-2.5 py-1.5 text-right font-mono">${c.lot_sqft ? Number(c.lot_sqft).toLocaleString() : (c.sqft ? Number(c.sqft).toLocaleString() : '-')}</td>
+                          <td class="px-2.5 py-1.5 text-right font-mono">${c.lot_acres != null ? Number(c.lot_acres).toFixed(2) + ' ac' : '-'}</td>
+                          <td class="px-2.5 py-1.5 text-right font-mono font-bold text-white">$${Math.round(c.price || 0).toLocaleString()}</td>
+                          <td class="px-2.5 py-1.5 text-right font-mono text-slate-300">${c.price_per_lot_sqft ? '$' + Number(c.price_per_lot_sqft).toFixed(2) : (c.price_per_sqft ? '$' + Math.round(c.price_per_sqft) : '-')}</td>
+                        </tr>
+                      `).join('')}
+                    </tbody>
+                  </table>
+                </div>
+              ` : `
+                <div class="text-[11px] text-rose-300/90 italic">No qualifying sold vacant land comps (&le; 0.50 ac) found in this ZIP / nearby streets over the last 12 months.</div>
+              `}
+            </div>
+          ` : ''}
         </div>
 
         <!-- Collapsible SMS Conversation Thread -->
@@ -5988,6 +7130,295 @@ function renderLots(lots) {
 }
 
 // -------------------------------------------------------------------------
+// 407FLIPS DEAL UNDERWRITING CONTROLLER (BROOKE & LAUREN DESKS)
+// -------------------------------------------------------------------------
+
+let current407FlipsContext = null;
+
+async function openUnderwrite407FlipsForBrooke(agentId) {
+  const agent = allAgents.find(a => a.agent_id === agentId);
+  if (!agent) return;
+
+  const addr = agent.primary_address || "Florida Fixer Upper";
+  const asking = parseFloat(agent.primary_price) || 250000;
+  const arv = Math.round(asking * 1.35); // Initial baseline ARV
+  const sqft = 1500;
+  const yb = 1983;
+
+  await trigger407FlipsUnderwrite({
+    desk: "BROOKE",
+    id: agentId,
+    address: addr,
+    listing_price: asking,
+    arv: arv,
+    sqft: sqft,
+    year_built: yb,
+    beds: 3,
+    baths: 2,
+    condition: "poor",
+    condition_notes: `${agent.notes || ''} ${agent.pocket_deal_details || ''}`,
+    agent_name: agent.full_name || "Listing Agent"
+  });
+}
+
+async function openUnderwrite407FlipsForLauren(fixerId) {
+  const fixer = (allFixers || []).find(f => f.id === fixerId);
+  if (!fixer) return;
+
+  const uw = fixer.underwriting || {};
+  const arvUw = fixer.arv_underwriting || {};
+  const addr = fixer.address || "Florida Redfin Fixer";
+  const asking = parseFloat(fixer.list_price) || 0;
+  const arv = parseFloat(fixer.effective_arv || uw.arv || arvUw.arv || fixer.redfin_estimate || fixer.zestimate || (asking * 1.25));
+  const sqft = parseInt(fixer.sqft) || 1400;
+  const yb = parseInt(String(fixer.year_built || '1980').replace(/\D/g, '')) || 1980;
+  const beds = parseInt(String(fixer.beds || '3').replace(/\D/g, '')) || 3;
+  const baths = parseInt(String(fixer.baths || '2').replace(/\D/g, '')) || 2;
+  const rehabCost = uw.total_rehab != null ? parseFloat(uw.total_rehab) : (arvUw.total_rehab != null ? parseFloat(arvUw.total_rehab) : null);
+  const rehabPerSqft = uw.rehab_per_sqft != null ? parseFloat(uw.rehab_per_sqft) : (arvUw.rehab_per_sqft != null ? parseFloat(arvUw.rehab_per_sqft) : null);
+  const rehabTier = uw.rehab_tier || arvUw.rehab_tier || null;
+  const completedCapex = uw.completed_capex || arvUw.completed_capex || null;
+
+  await trigger407FlipsUnderwrite({
+    desk: "LAUREN",
+    id: fixerId,
+    fixer_id: fixerId,
+    address: addr,
+    listing_price: asking,
+    arv: arv,
+    sqft: sqft,
+    year_built: yb,
+    beds: beds,
+    baths: baths,
+    condition: "average",
+    condition_notes: fixer.remarks || "",
+    agent_name: fixer.agent_name || "Listing Agent",
+    rehab_cost: rehabCost,
+    rehab_per_sqft: rehabPerSqft,
+    rehab_tier: rehabTier,
+    completed_capex: completedCapex
+  });
+}
+
+async function trigger407FlipsUnderwrite(payload) {
+  current407FlipsContext = payload;
+  openModal("underwrite407FlipsModal");
+
+  document.getElementById("u407Address").innerText = payload.address;
+  document.getElementById("u407Meta").innerText = `${payload.desk} DESK • ${payload.agent_name} • Built ${payload.year_built} • ${payload.sqft} sqft`;
+  document.getElementById("u407ListAndArv").innerText = `List: $${Math.round(payload.listing_price).toLocaleString()} • Target ARV: $${Math.round(payload.arv).toLocaleString()}`;
+  document.getElementById("u407Mao").innerText = "Analyzing...";
+
+  try {
+    const res = await fetch("/api/underwrite/407flips", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        fixer_id: payload.fixer_id || null,
+        address: payload.address,
+        listing_price: payload.listing_price,
+        arv: payload.arv,
+        sqft: payload.sqft,
+        year_built: payload.year_built,
+        beds: payload.beds,
+        baths: payload.baths,
+        condition: payload.condition,
+        condition_notes: payload.condition_notes,
+        wholesale_fee: 0,
+        agent_name: payload.agent_name,
+        rehab_cost: payload.rehab_cost ?? null,
+        rehab_per_sqft: payload.rehab_per_sqft ?? null,
+        rehab_tier: payload.rehab_tier ?? null,
+        completed_capex: payload.completed_capex ?? null
+      })
+    });
+
+    if (!res.ok) throw new Error("Underwriting API failed");
+    const data = await res.json();
+    const rep = data.report;
+    current407FlipsContext.report = rep;
+    render407FlipsReportUI(rep);
+  } catch (err) {
+    alert(`407flips Underwriting Error: ${err.message}`);
+  }
+}
+
+function render407FlipsReportUI(rep) {
+  const mb = rep.mao_breakdown || {};
+  const mao = mb.max_offer_mao ?? mb.dispo_price ?? 0;
+  const dispo = mb.dispo_price ?? mao;
+  const o1Obj = rep.three_tier_offers.offer_1_clean_cash || {};
+  const o2Obj = rep.three_tier_offers.offer_2_inspection_contingency || {};
+  const o3Obj = rep.three_tier_offers.offer_3_terms_novation || {};
+
+  document.getElementById("u407Mao").innerText = `$${Math.round(mao).toLocaleString()}`;
+  const wsFee = mb.wholesale_fee || 0;
+  document.getElementById("u407DispoNote").innerText = `Dispo Price (MAO): $${Math.round(dispo).toLocaleString()} • Wholesale Fee: $${Math.round(wsFee).toLocaleString()}`;
+
+  document.getElementById("u407Offer1").innerText = `$${Math.round(o1Obj.amount || 0).toLocaleString()}`;
+  document.getElementById("u407Offer2").innerText = `$${Math.round(o2Obj.amount || 0).toLocaleString()}`;
+  document.getElementById("u407Offer3").innerText = `$${Math.round(o3Obj.amount || 0).toLocaleString()}`;
+  const o1Terms = document.getElementById("u407Offer1Terms");
+  const o2Terms = document.getElementById("u407Offer2Terms");
+  const o3Terms = document.getElementById("u407Offer3Terms");
+  if (o1Terms && o1Obj.terms) o1Terms.innerText = o1Obj.terms;
+  if (o2Terms && o2Obj.terms) o2Terms.innerText = o2Obj.terms;
+  if (o3Terms && o3Obj.terms) o3Terms.innerText = o3Obj.terms;
+
+  // Triggers (negotiating ammo only — matched to actual house)
+  const triggers = rep.insurance_trigger_matrix.triggers || [];
+  document.getElementById("u407TriggerCount").innerText = `${triggers.length} Florida Trigger${triggers.length === 1 ? '' : 's'}`;
+  document.getElementById("u407SystemsCost").innerText = `Negotiation Ammo Only (Est. $${Math.round(rep.insurance_trigger_matrix.total_systems_deductions || 0).toLocaleString()})`;
+
+  const trigContainer = document.getElementById("u407TriggersContainer");
+  if (triggers.length === 0) {
+    trigContainer.innerHTML = `<div class="text-xs text-slate-400 italic">No unmatched 4-Point deficiencies flagged.</div>`;
+  } else {
+    trigContainer.innerHTML = triggers.map(t => `
+      <div class="bg-slate-900/90 border border-amber-500/30 rounded-xl p-2.5 text-xs space-y-1">
+        <div class="flex items-center justify-between font-bold">
+          <span class="text-amber-300">🚨 ${escapeHtml(t.system)}</span>
+          <span class="text-rose-400 font-mono">Ammo Est. $${Math.round(t.cost_allowance).toLocaleString()}</span>
+        </div>
+        <div class="text-[11px] text-slate-300">${escapeHtml(t.finding)}</div>
+        <div class="text-[10px] text-slate-400 leading-snug">
+          <strong class="text-amber-400">Underwriting Ammo:</strong> ${escapeHtml(t.underwriting_ammo)}
+        </div>
+      </div>
+    `).join("");
+  }
+
+  // Underwriting Rehab Summary (matches Get ARV / desk underwriting)
+  const rs = rep.rehab_summary || {};
+  const tierBadge = document.getElementById("u407RehabTierBadge");
+  const rehabTotalEl = document.getElementById("u407RehabTotal");
+  const rehabRateEl = document.getElementById("u407RehabRate");
+  const completedEl = document.getElementById("u407CompletedCapex");
+  if (tierBadge) tierBadge.innerText = rs.rehab_tier || mb.rehab_tier || "Medium Rehab";
+  if (rehabTotalEl) rehabTotalEl.innerText = `$${Math.round(rs.total_rehab ?? mb.rehab_cost ?? 0).toLocaleString()}`;
+  if (rehabRateEl) rehabRateEl.innerText = `$${Number(rs.rehab_per_sqft ?? mb.rehab_per_sqft ?? 0).toLocaleString()}/sqft × ${(rs.sqft || rep.property.sqft || 0).toLocaleString()} sqft`;
+  if (completedEl) {
+    const doneList = rs.completed_capex || rep.insurance_trigger_matrix.completed_capex || [];
+    completedEl.innerText = doneList.length > 0
+      ? `✓ Completed work excluded from triggers: ${doneList.join(", ")}`
+      : "Matches Get ARV / Desk Underwriting (4-Point triggers are negotiation ammo only and are not added on top).";
+  }
+
+  // 9% Fees + 15% Profit (24% Total)
+  document.getElementById("u407Closing").innerText = `$${Math.round(mb.closing_cost_2pct || 0).toLocaleString()}`;
+  document.getElementById("u407Carrying").innerText = `$${Math.round(mb.carrying_cost_2pct || 0).toLocaleString()}`;
+  document.getElementById("u407Comm").innerText = `$${Math.round(mb.agent_commission_5pct || 0).toLocaleString()}`;
+  document.getElementById("u407Profit").innerText = `$${Math.round(mb.flipper_profit_15pct || 0).toLocaleString()}`;
+  document.getElementById("u407TotalFriction").innerText = `$${Math.round(mb.total_fees_and_profit_24pct || 0).toLocaleString()} (24%)`;
+
+  // 8-Point Compliance
+  const auditPoints = rep.compliance_audit.audit_points || [];
+  document.getElementById("u407AuditStatus").innerText = `✅ PASSED (${rep.compliance_audit.passed_count}/${rep.compliance_audit.total_points})`;
+  document.getElementById("u407AuditPoints").innerHTML = auditPoints.map(p => `
+    <div class="bg-slate-900/80 p-1.5 rounded border border-slate-800">
+      <div class="text-emerald-400 font-bold">✓ #${p.point} ${escapeHtml(p.title)}</div>
+      <div class="text-[9px] text-slate-400 truncate">${escapeHtml(p.detail)}</div>
+    </div>
+  `).join("");
+}
+
+function copy407FlipsReportToClipboard() {
+  if (!current407FlipsContext || !current407FlipsContext.report) return;
+  const rep = current407FlipsContext.report;
+  const mb = rep.mao_breakdown || {};
+  const text = `
+407FLIPS DEAL UNDERWRITING REPORT (John's Standard)
+Property: ${rep.property.address}
+Living SqFt: ${rep.property.sqft} | Year Built: ${rep.property.year_built}
+Estimated ARV: $${Math.round(rep.property.arv).toLocaleString()}
+--------------------------------------------------
+407FLIPS THREE-TIER OFFER ENGINE:
+1. Clean Cash (Quick Close, As Is): $${Math.round(rep.three_tier_offers.offer_1_clean_cash.amount).toLocaleString()} (${rep.three_tier_offers.offer_1_clean_cash.terms})
+2. Cash (7-Day Inspection, MAO): $${Math.round(rep.three_tier_offers.offer_2_inspection_contingency.amount).toLocaleString()} (${rep.three_tier_offers.offer_2_inspection_contingency.terms})
+3. Novation / Terms Anchor: $${Math.round(rep.three_tier_offers.offer_3_terms_novation.amount).toLocaleString()}
+--------------------------------------------------
+FLORIDA 4-POINT INSURANCE TRIGGERS (${rep.insurance_trigger_matrix.triggers.length} Found — Negotiation Ammo):
+${rep.insurance_trigger_matrix.triggers.map(t => `• ${t.system}: ${t.finding}`).join("\n") || "• None flagged"}
+--------------------------------------------------
+UNDERWRITING FORMULA (9% Fees + 15% Profit):
+• Underwriting Rehab (${mb.rehab_tier || 'Medium Rehab'}): $${Math.round(mb.rehab_cost || 0).toLocaleString()}
+• 9% Fees (2% Close, 2% Carry, 5% Comm): $${Math.round(mb.total_fees_9pct || 0).toLocaleString()}
+• 15% Flipper Profit: $${Math.round(mb.flipper_profit_15pct || 0).toLocaleString()}
+• Dispo Price / MAO: $${Math.round(mb.max_offer_mao || 0).toLocaleString()}
+`.trim();
+
+  navigator.clipboard.writeText(text).then(() => {
+    alert("Copied 407flips Underwriting Ammo to clipboard!");
+  });
+}
+
+async function push407FlipsOfferToDesk() {
+  if (!current407FlipsContext || !current407FlipsContext.report) return;
+  const ctx = current407FlipsContext;
+  const rep = ctx.report;
+  const mb = rep.mao_breakdown || {};
+  const mao = mb.max_offer_mao ?? mb.dispo_price ?? 0;
+
+  if (ctx.desk === "LAUREN") {
+    try {
+      const res = await fetch(`/api/fixers/${ctx.id}/underwrite-407flips`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fixer_id: ctx.id,
+          address: ctx.address,
+          listing_price: ctx.listing_price,
+          arv: rep.property.arv,
+          sqft: ctx.sqft,
+          year_built: ctx.year_built,
+          rehab_cost: mb.rehab_cost,
+          rehab_per_sqft: mb.rehab_per_sqft,
+          rehab_tier: mb.rehab_tier,
+          condition_notes: ctx.condition_notes || "",
+          wholesale_fee: 0
+        })
+      });
+      if (res.ok) {
+        alert(`Saved 407flips MAO ($${Math.round(mao).toLocaleString()}) to Lauren's Desk!`);
+        closeModal("underwrite407FlipsModal");
+        if (typeof loadFixers === "function") loadFixers();
+      }
+    } catch (e) {
+      alert(`Save error: ${e.message}`);
+    }
+  } else if (ctx.desk === "BROOKE") {
+    try {
+      const res = await fetch(`/api/agent/${ctx.id}/pocket-deal`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          address: ctx.address,
+          city: "Florida Market",
+          condition_notes: "407flips Underwriting Audit completed",
+          occupancy: "Vacant",
+          asking_price: ctx.listing_price,
+          timeline: "Seller Preferred",
+          target_offer: mao,
+          notes: `Clean Cash: $${Math.round(rep.three_tier_offers.offer_1_clean_cash.amount).toLocaleString()} | Inspection: $${Math.round(mao).toLocaleString()}`
+        })
+      });
+      if (res.ok) {
+        alert(`Saved 407flips Target Offer ($${Math.round(mao).toLocaleString()}) to Brooke's Agent Record!`);
+        closeModal("underwrite407FlipsModal");
+        if (typeof loadAgents === "function") loadAgents();
+      }
+    } catch (e) {
+      alert(`Save error: ${e.message}`);
+    }
+  }
+}
+
+window.openUnderwrite407FlipsForBrooke = openUnderwrite407FlipsForBrooke;
+window.openUnderwrite407FlipsForLauren = openUnderwrite407FlipsForLauren;
+window.copy407FlipsReportToClipboard = copy407FlipsReportToClipboard;
+window.push407FlipsOfferToDesk = push407FlipsOfferToDesk;
+
+// -------------------------------------------------------------------------
 // UNDERWRITING MODAL HANDLERS
 // -------------------------------------------------------------------------
 
@@ -6009,46 +7440,50 @@ function openUnderwriteLotModal(lotId) {
   document.getElementById("uwLotListPrice").innerText = `$${Math.round(asking).toLocaleString()}`;
   document.getElementById("uwLotOfferPrice").innerText = `$${Math.round(offerPrice).toLocaleString()}`;
 
-  document.getElementById("uwFinishedValue").value = uw.finished_newbuild_value || Math.round(asking * 3.5);
-  document.getElementById("uwPlannedSqft").value = uw.planned_sqft || 2000;
-  document.getElementById("uwBuildCostPsf").value = uw.build_cost_psf || 165;
-  document.getElementById("uwProfitPct").value = uw.builder_profit_pct !== undefined ? uw.builder_profit_pct : 0.18;
-  document.getElementById("uwFeesPct").value = uw.fees_pct !== undefined ? uw.fees_pct : 0.04;
+  const landCompVal = uw.land_comp_value || (uw.comp_source === "LOCAL_LAND_COMPS" ? uw.finished_newbuild_value : 0) || Math.round(asking);
+  document.getElementById("uwLandCompValue").value = Math.round(landCompVal);
+  document.getElementById("uwMaxPayablePct").value = uw.max_payable_pct !== undefined ? uw.max_payable_pct : 75;
+  document.getElementById("uwOfferCompPct").value = uw.offer_comp_pct !== undefined ? uw.offer_comp_pct : 65;
+  document.getElementById("uwListCapPct").value = uw.list_cap_pct !== undefined ? uw.list_cap_pct : 60;
+
+  const noteEl = document.getElementById("uwCompBenchmarkNote");
+  if (noteEl) {
+    noteEl.innerText = uw.comp_source_label || "Median of local sold vacant lots (<= 0.50 ac)";
+  }
 
   calculateLotResidualLive();
   openModal("underwriteLotModal");
 }
 
 function calculateLotResidualLive() {
-  const finishedVal = parseFloat(document.getElementById("uwFinishedValue").value) || 0;
-  const sqft = parseFloat(document.getElementById("uwPlannedSqft").value) || 2000;
-  const buildPsf = parseFloat(document.getElementById("uwBuildCostPsf").value) || 165;
-  const profitPct = parseFloat(document.getElementById("uwProfitPct").value) || 0.18;
-  const feesPct = parseFloat(document.getElementById("uwFeesPct").value) || 0.04;
-
-  const totalBuildCost = buildPsf * sqft;
-  const builderMargin = finishedVal * profitPct;
-  const fees = finishedVal * feesPct;
-  const maxPayable = Math.max(0, finishedVal - totalBuildCost - builderMargin - fees);
+  const landCompVal = parseFloat(document.getElementById("uwLandCompValue").value) || 0;
+  const maxPayPct = parseFloat(document.getElementById("uwMaxPayablePct").value) || 75;
+  const offerCompPct = parseFloat(document.getElementById("uwOfferCompPct").value) || 65;
+  const listCapPct = parseFloat(document.getElementById("uwListCapPct").value) || 60;
 
   const lot = allLots.find(l => l.id === currentEditingLotId);
   const asking = lot ? (lot.list_price || 0) : 0;
-  const offerPrice = Math.round(asking * 0.60);
-  const isViable = offerPrice <= maxPayable;
 
-  document.getElementById("calcTotalBuildCost").innerText = `$${Math.round(totalBuildCost).toLocaleString()}`;
-  document.getElementById("calcBuilderMargin").innerText = `$${Math.round(builderMargin).toLocaleString()}`;
-  document.getElementById("calcFees").innerText = `$${Math.round(fees).toLocaleString()}`;
+  const listCapOffer = Math.round((asking * (listCapPct / 100)) / 100) * 100;
+  const compOffer = Math.round((landCompVal * (offerCompPct / 100)) / 100) * 100;
+  const maxPayable = Math.max(0, Math.round((landCompVal * (maxPayPct / 100)) / 100) * 100);
+  const openingOffer = Math.max(10000, Math.min(listCapOffer, compOffer));
+  const isViable = openingOffer <= maxPayable && landCompVal > 0;
+
+  document.getElementById("uwLotOfferPrice").innerText = `$${Math.round(openingOffer).toLocaleString()}`;
+  document.getElementById("calcListCapOffer").innerText = `$${Math.round(listCapOffer).toLocaleString()}`;
+  document.getElementById("calcCompOffer").innerText = `$${Math.round(compOffer).toLocaleString()}`;
+  document.getElementById("calcOpeningOffer").innerText = `$${Math.round(openingOffer).toLocaleString()}`;
   document.getElementById("calcMaxPayable").innerText = `$${Math.round(maxPayable).toLocaleString()}`;
 
   const badge = document.getElementById("uwViabilityBadge");
   if (badge) {
     if (isViable) {
       badge.className = "px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40";
-      badge.innerText = `PASS: 60% Offer ($${offerPrice.toLocaleString()}) ≤ Max Payable ($${Math.round(maxPayable).toLocaleString()})`;
+      badge.innerText = `PASS: Offer ($${openingOffer.toLocaleString()}) ≤ Max Payable ($${maxPayable.toLocaleString()})`;
     } else {
       badge.className = "px-2 py-0.5 rounded text-[10px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40";
-      badge.innerText = `DEFICIT: 60% Offer ($${offerPrice.toLocaleString()}) > Max Payable ($${Math.round(maxPayable).toLocaleString()})`;
+      badge.innerText = `DEFICIT: Offer ($${openingOffer.toLocaleString()}) > Max Payable ($${maxPayable.toLocaleString()})`;
     }
   }
 }
@@ -6057,20 +7492,20 @@ async function saveLotUnderwritingFromModal() {
   const lotId = document.getElementById("underwriteLotId").value;
   if (!lotId) return;
 
-  const finishedVal = parseFloat(document.getElementById("uwFinishedValue").value) || 0;
-  const sqft = parseFloat(document.getElementById("uwPlannedSqft").value) || 2000;
-  const profitPct = parseFloat(document.getElementById("uwProfitPct").value) || 0.18;
-  const feesPct = parseFloat(document.getElementById("uwFeesPct").value) || 0.04;
+  const landCompVal = parseFloat(document.getElementById("uwLandCompValue").value) || 0;
+  const maxPayPct = parseFloat(document.getElementById("uwMaxPayablePct").value) || 75;
+  const offerCompPct = parseFloat(document.getElementById("uwOfferCompPct").value) || 65;
+  const listCapPct = parseFloat(document.getElementById("uwListCapPct").value) || 60;
 
   try {
     const res = await fetch(`/api/lana/lots/${lotId}/underwrite`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        finished_newbuild_value: finishedVal,
-        planned_sqft: sqft,
-        builder_profit_pct: profitPct,
-        fees_pct: feesPct
+        land_comp_value: landCompVal,
+        max_payable_pct: maxPayPct,
+        offer_comp_pct: offerCompPct,
+        list_cap_pct: listCapPct
       })
     });
     const d = await res.json();
@@ -6082,6 +7517,40 @@ async function saveLotUnderwritingFromModal() {
     }
   } catch (err) {
     alert("Error saving underwriting: " + err.message);
+  }
+}
+
+async function getLotComps(lotId, btnEl) {
+  const buttons = document.querySelectorAll(`[data-get-comps-id="${CSS.escape(lotId)}"]`);
+  buttons.forEach(b => {
+    b.disabled = true;
+    b.dataset.origHtml = b.innerHTML;
+    b.innerHTML = '<span>⏳ Running Comps...</span>';
+  });
+
+  try {
+    const res = await fetch(`/api/lana/lots/${encodeURIComponent(lotId)}/get-comps`, {
+      method: "POST"
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(data.detail || data.message || `HTTP ${res.status}`);
+    }
+
+    if (data.lot) {
+      const idx = allLots.findIndex(l => l.id === lotId);
+      if (idx !== -1) {
+        allLots[idx] = data.lot;
+      }
+    }
+    lotExpandedCards.add(lotId);
+    filterLotsList();
+  } catch (err) {
+    alert("Get Comps failed: " + err.message);
+    buttons.forEach(b => {
+      b.disabled = false;
+      if (b.dataset.origHtml) b.innerHTML = b.dataset.origHtml;
+    });
   }
 }
 
@@ -6464,71 +7933,30 @@ async function quickEditLotPhone(lotId) {
 }
 window.quickEditLotPhone = quickEditLotPhone;
 
-async function lookupLotPhone(lotId) {
-  const lot = (allLots || []).find(l => l.id === lotId);
-  const agentName = lot ? (lot.agent_name || "Agent") : "Agent";
-  const brokerage = lot ? (lot.brokerage || "") : "";
-  const city = lot ? (lot.city || "") : "";
+async function quickEditLotEmail(lotId) {
+  const lot = allLots.find(l => l.id === lotId);
+  const currentEmail = lot ? (lot.agent_email || "") : "";
+  const newEmail = prompt("Enter listing agent personal email:", currentEmail);
+  if (newEmail === null) return;
 
-  const btn = document.getElementById(`btn_lookup_lot_${lotId}`);
-  const origHtml = btn ? btn.innerHTML : "";
-  if (btn) {
-    btn.disabled = true;
-    btn.innerHTML = `<span>⏳ Searching...</span>`;
-  }
   try {
-    const res = await fetch(`/api/lana/lots/${lotId}/lookup-phone`, { method: "POST" });
+    const res = await fetch(`/api/lana/lots/${lotId}/email`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: newEmail.trim() })
+    });
     const d = await res.json();
-    if (d.status === "success" && d.phone) {
-      if (lot) {
-        lot.agent_phone = d.phone;
-        if (d.photo_url) lot.photo_url = d.photo_url;
-        if (d.agent_name && d.agent_name !== "Listing Agent") lot.agent_name = d.agent_name;
-        if (d.brokerage && d.brokerage !== "Local Realty") lot.brokerage = d.brokerage;
-      }
+    if (d.status === "success") {
+      if (lot) lot.agent_email = newEmail.trim();
       filterLotsList();
     } else {
-      const gUrl = `https://www.google.com/search?q=${encodeURIComponent(agentName + ' ' + brokerage + ' ' + city + ' FL realtor phone number')}`;
-      if (confirm(`🔍 Redfin/Web lookup didn't find a direct number for ${agentName}.\n\nWould you like to open Google Search to grab their cell phone?`)) {
-        window.open(gUrl, '_blank');
-        setTimeout(() => {
-          quickEditLotPhone(lotId);
-        }, 500);
-      }
+      alert("Failed to update email: " + (d.message || "Error"));
     }
   } catch (err) {
-    alert("Lookup error: " + err.message);
-  } finally {
-    if (btn) {
-      btn.disabled = false;
-      btn.innerHTML = origHtml;
-    }
+    alert("Error updating email: " + err.message);
   }
 }
-window.lookupLotPhone = lookupLotPhone;
-
-async function lookupAllLotPhones() {
-  const btn = document.getElementById("btnLookupAllLotPhones");
-  const origHtml = btn ? btn.innerHTML : "";
-  if (btn) {
-    btn.disabled = true;
-    btn.innerHTML = `<span>⏳ Finding Phones...</span>`;
-  }
-  try {
-    const res = await fetch("/api/lana/lots/lookup-all-phones", { method: "POST" });
-    const d = await res.json();
-    await loadLots();
-    alert(d.message || "Phone lookup complete!");
-  } catch (err) {
-    alert("Batch phone lookup error: " + err.message);
-  } finally {
-    if (btn) {
-      btn.disabled = false;
-      btn.innerHTML = origHtml;
-    }
-  }
-}
-window.lookupAllLotPhones = lookupAllLotPhones;
+window.quickEditLotEmail = quickEditLotEmail;
 
 async function deleteLot(lotId) {
   if (!confirm("Are you sure you want to remove this lot from Lana's Desk?")) return;
@@ -6544,20 +7972,7 @@ async function deleteLot(lotId) {
   }
 }
 
-async function clearEntireLotDesk() {
-  if (!confirm("⚠️ Are you sure you want to clear ALL lots from Lana's Desk?")) return;
-  try {
-    const res = await fetch("/api/lana/lots/clear", { method: "POST" });
-    const d = await res.json();
-    if (d.status === "success") {
-      allLots = [];
-      filterLotsList();
-      alert("✓ Lana's desk cleared.");
-    }
-  } catch (err) {
-    alert("Error clearing desk: " + err.message);
-  }
-}
+function clearEntireLotDesk() { return clearEntireDesk("LANA"); }
 
 // -------------------------------------------------------------------------
 // FLORIDA DOR SDF COMPS & BENCHMARKS
@@ -6676,6 +8091,7 @@ window.saveLotUnderwritingFromModal = saveLotUnderwritingFromModal;
 window.sendLotDoorbell = sendLotDoorbell;
 window.sendLotFormalLoiSms = sendLotFormalLoiSms;
 window.sendLotFormalLoiEmail = sendLotFormalLoiEmail;
+window.openLotContractModal = openLotContractModal;
 window.openLotInboundModal = openLotInboundModal;
 window.setLotInboundPreset = setLotInboundPreset;
 window.submitLotInbound = submitLotInbound;

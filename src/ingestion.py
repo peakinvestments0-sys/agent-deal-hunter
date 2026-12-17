@@ -69,7 +69,9 @@ def scrape_redfin_agent_details(url: str, cache: Optional[Dict[str, Any]] = None
         return {"agent_name": "", "agent_phone": "", "brokerage": "", "broker_phone": "", "photo_url": ""}
     
     if cache is not None and url in cache:
-        return cache[url]
+        cached_entry = cache[url]
+        if cached_entry.get("agent_phone") or (cached_entry.get("agent_name") and cached_entry.get("agent_name") != "Listing Agent"):
+            return cached_entry
 
     headers = {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
@@ -117,14 +119,20 @@ def scrape_redfin_agent_details(url: str, cache: Optional[Dict[str, Any]] = None
         m_img = re.search(r'<meta\s+(?:property=["\']og:image["\']\s+content=["\']([^"\']+)["\']|content=["\']([^"\']+)["\']\s+property=["\']og:image["\'])', r.text)
         photo_url = (m_img.group(1) or m_img.group(2) or "").strip() if m_img else ""
         
+        # Never treat the brokerage office line as the listing agent's direct phone.
+        clean_agent_phone = agent_phone.strip()
+        clean_broker_phone = broker_phone.strip()
+        if clean_agent_phone and clean_broker_phone and raw_phone_digits(clean_agent_phone) == raw_phone_digits(clean_broker_phone):
+            clean_agent_phone = ""
+
         res = {
             "agent_name": agent_name.strip(),
-            "agent_phone": (agent_phone or broker_phone).strip(),
+            "agent_phone": clean_agent_phone,
             "brokerage": broker_name.strip(),
-            "broker_phone": broker_phone.strip(),
+            "broker_phone": clean_broker_phone,
             "photo_url": photo_url
         }
-        if cache is not None:
+        if (agent_name or agent_phone) and cache is not None:
             cache[url] = res
         return res
     except Exception:
@@ -136,14 +144,16 @@ def is_redfin_csv(file_path: str) -> bool:
     try:
         with open(file_path, mode="r", encoding="utf-8-sig", errors="replace") as f:
             header = f.readline().lower()
-            return "redfin.com" in header or "url (see" in header or ("property type" in header and "price" in header and "city" in header)
+            if "listing agent" in header or "propwire" in header:
+                return False
+            return "redfin.com" in header or "url (see" in header
     except Exception:
         return False
 
-def parse_redfin_csv(file_path: str, max_workers: int = 15) -> List[Dict[str, Any]]:
+def parse_redfin_csv(file_path: str, max_workers: int = 15, auto_enrich: bool = False) -> List[Dict[str, Any]]:
     """
-    Parses a Redfin Search CSV export, auto-enriches listing agent details via parallel
-    page inspection, and groups records by unique listing agent with active listings.
+    Parses a Redfin Search CSV export, loads enriched listing agent details from cache,
+    and groups records by unique listing agent with active listings.
     """
     if not os.path.exists(file_path):
         return []
@@ -163,28 +173,41 @@ def parse_redfin_csv(file_path: str, max_workers: int = 15) -> List[Dict[str, An
                         url = str(v).strip()
                         break
             r["_parsed_url"] = url
-            if url and url not in cache:
-                urls_to_scrape.add(url)
+            if url:
+                cached_entry = cache.get(url, {})
+                has_contact = bool(cached_entry.get("agent_phone") or (cached_entry.get("agent_name") and cached_entry.get("agent_name") != "Listing Agent"))
+                if not has_contact:
+                    urls_to_scrape.add(url)
             rows.append(r)
 
-    # Scrape missing URLs in parallel with thread pool
-    if urls_to_scrape:
-        print(f"[REDFIN ENRICHER] Scraping {len(urls_to_scrape)} new Redfin URLs with {max_workers} threads...")
-        with ThreadPoolExecutor(max_workers=max_workers) as executor:
-            future_to_url = {executor.submit(scrape_redfin_agent_details, u): u for u in urls_to_scrape}
-            for future in as_completed(future_to_url):
-                u = future_to_url[future]
-                try:
-                    res = future.result()
-                    if res:
-                        cache[u] = res
-                except Exception as e:
-                    print(f"[REDFIN ENRICHER ERROR] {u}: {e}")
-        save_redfin_cache(cache)
+    # Scrape missing URLs with Playwright enricher only if auto_enrich is True
+    if urls_to_scrape and auto_enrich:
+        print(f"[REDFIN ENRICHER] Found {len(urls_to_scrape)} listings needing agent contact details...")
+        try:
+            import asyncio
+            from src.enrich_redfin_cache import enrich_all_missing_redfin
+            asyncio.run(enrich_all_missing_redfin())
+            cache = load_redfin_cache()
+        except Exception as e:
+            print(f"[REDFIN ENRICHER ERROR] Playwright batch enrichment failed: {e}")
+            with ThreadPoolExecutor(max_workers=max_workers) as executor:
+                future_to_url = {executor.submit(scrape_redfin_agent_details, u): u for u in urls_to_scrape}
+                for future in as_completed(future_to_url):
+                    u = future_to_url[future]
+                    try:
+                        res = future.result()
+                        if res and (res.get("agent_name") or res.get("agent_phone")):
+                            cache[u] = res
+                    except Exception as err:
+                        print(f"[REDFIN ENRICHER ERROR] {u}: {err}")
+            save_redfin_cache(cache)
 
     agents_map: Dict[str, Dict[str, Any]] = {}
 
     for row in rows:
+        addr = (row.get("ADDRESS") or row.get("Address") or "").strip().title()
+        if not addr:
+            continue
         url = row.get("_parsed_url", "")
         agent_info = cache.get(url, {}) if url else {}
         

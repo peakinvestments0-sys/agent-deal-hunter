@@ -3,8 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Agent Deal Hunter | Florida Off-Market Pocket Finder</title>
+  <title>ADH | Florida Cash Desk</title>
+  <link rel="icon" type="image/png" href="/adh-logo.png?v=20261217_1510">
   <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="/theme.css?v=20261217_1455">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
@@ -36,6 +38,65 @@
     ::-webkit-scrollbar-track { background: #0b1120; }
     ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
     ::-webkit-scrollbar-thumb:hover { background: #475569; }
+
+    /* Scoped to the existing MLS HUD. */
+    #negotiationModal .hud-window { max-width: 980px; max-height: 92vh; display: flex; flex-direction: column; }
+    #negotiationModal .hud-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 18px; border-bottom: 1px solid #263248; flex-shrink: 0; }
+    #negotiationModal button { cursor: pointer; }
+    #negotiationModal button:focus-visible, #negotiationModal summary:focus-visible { outline: 2px solid #c4b5fd; outline-offset: 3px; }
+    #negotiationModal .hud-icon-button { color: #cbd5e1; padding: 6px 9px; border-radius: 8px; }
+    #negotiationModal .hud-icon-button:hover { background: #263248; }
+    #negotiationModal .hud-financials { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 12px 18px; gap: 8px; background: #0b1220; flex-shrink: 0; }
+    #negotiationModal .hud-financials span { display: block; font-size: 10px; text-transform: uppercase; letter-spacing: .06em; color: #94a3b8; }
+    #negotiationModal .hud-financials strong { display: block; margin-top: 4px; font-family: 'JetBrains Mono', monospace; font-size: clamp(12px, 2.5vw, 17px); }
+    #negotiationModal .hud-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 18px; border-bottom: 1px solid #263248; flex-shrink: 0; }
+    #negotiationModal .hud-connection-button { background: #7c3aed26; border: 1px solid #a78bfa66; color: #ddd6fe; padding: 7px 10px; border-radius: 9px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+    #negotiationModal .hud-scroll { overflow-y: auto; min-height: 0; padding: 14px 18px; }
+    #negotiationModal .hud-layout { display: grid; grid-template-columns: minmax(0, 1fr) 248px; gap: 14px; align-items: start; }
+    #negotiationModal .hud-stage { background: #111b2d; border: 1px solid #29354c; border-radius: 12px; overflow: hidden; }
+    #negotiationModal .hud-stage:has(.hud-stage-heading[aria-expanded="true"]) { border-color: #a78bfa88; }
+    #negotiationModal .hud-stage-heading { display: flex; width: 100%; align-items: center; gap: 10px; padding: 12px; text-align: left; font-size: 13px; font-weight: 700; color: #e2e8f0; }
+    #negotiationModal .hud-stage-heading:hover { background: #7c3aed12; }
+    #negotiationModal .hud-stage-number { width: 25px; height: 25px; border-radius: 8px; background: #8b5cf626; color: #c4b5fd; display: grid; place-items: center; font-size: 12px; }
+    #negotiationModal .hud-stage-body { padding: 0 14px 14px; }
+    #negotiationModal .hud-stage-body[hidden] { display: none; }
+    #negotiationModal .hud-you-say { font-size: 10px; text-transform: uppercase; letter-spacing: .1em; font-weight: 700; color: #c4b5fd; margin: 4px 0 7px; }
+    #negotiationModal .hud-question { color: #f8fafc; font-size: 18px; line-height: 1.55; font-weight: 600; border-left: 3px solid #a78bfa; padding-left: 12px; margin: 8px 0 14px; }
+    #negotiationModal .hud-script { color: #e2e8f0; font-size: 14px; line-height: 1.7; margin: 8px 0 12px; }
+    #negotiationModal .hud-optional { border-top: 1px solid #29354c; margin-top: 14px; padding-top: 12px; }
+    #negotiationModal .hud-optional h4 { color: #c4b5fd; font-size: 11px; font-weight: 700; margin: 9px 0 6px; }
+    #negotiationModal .hud-prompts { color: #d5ddea; font-size: 13px; line-height: 1.65; display: grid; gap: 6px; }
+    #negotiationModal .hud-prompts p { padding-left: 10px; border-left: 1px solid #475569; }
+    #negotiationModal .hud-secondary, #negotiationModal .hud-primary { border: 1px solid #475569; border-radius: 9px; padding: 8px 10px; font-size: 12px; font-weight: 600; color: #e2e8f0; background: #1e293b; }
+    #negotiationModal .hud-secondary:hover { border-color: #a78bfa; }
+    #negotiationModal .hud-primary { background: #7c3aed; border-color: #8b5cf6; color: white; }
+    #negotiationModal .hud-decisions { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin: 8px 0 14px; }
+    #negotiationModal .hud-decisions button { border-radius: 10px; padding: 13px 10px; font-size: 12px; font-weight: 800; border: 1px solid; }
+    #negotiationModal .hud-pursue { color: #d1fae5; background: #04785766; border-color: #34d399 !important; }
+    #negotiationModal .hud-pass { color: #dbeafe; background: #1d4ed855; border-color: #60a5fa !important; }
+    #negotiationModal .hud-response { margin-top: 10px; font-size: 13px; color: #dbeafe; }
+    #negotiationModal .hud-response summary { cursor: pointer; padding: 7px 0; color: #c4b5fd; font-weight: 600; }
+    #negotiationModal .hud-response p { line-height: 1.7; padding: 8px 10px; background: #0b1220; border-radius: 8px; }
+    #negotiationModal .hud-notes { background: #0b1220; border: 1px solid #29354c; border-radius: 12px; padding: 12px; font-size: 12px; }
+    #negotiationModal .hud-notes > summary { font-weight: 700; color: #e2e8f0; cursor: pointer; }
+    #negotiationModal #hudNotesStatus { display: block; font-size: 10px; color: #94a3b8; font-weight: 500; margin: 4px 0 0 14px; }
+    #negotiationModal label.hud-field { display: block; color: #cbd5e1; font-size: 11px; }
+    #negotiationModal input:not([type="checkbox"]), #negotiationModal textarea { width: 100%; margin-top: 5px; background: #111b2d; border: 1px solid #3b4961; border-radius: 7px; padding: 7px 8px; color: #f1f5f9; font-size: 12px; }
+    #negotiationModal input:focus, #negotiationModal textarea:focus { outline: 1px solid #a78bfa; border-color: #a78bfa; }
+    #negotiationModal textarea { min-height: 48px; resize: vertical; }
+    #negotiationModal .hud-estimates { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+    #negotiationModal .hud-indicator { display: flex; gap: 8px; align-items: start; color: #cbd5e1; line-height: 1.5; font-size: 11px; margin-top: 9px; }
+    #negotiationModal input[type="checkbox"] { margin-top: 2px; accent-color: #a78bfa; }
+    #negotiationModal .hud-footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; padding: 11px 18px; border-top: 1px solid #263248; background: #0b1220; flex-shrink: 0; }
+    @media (max-width: 720px) {
+      #negotiationModal { padding: 6px; }
+      #negotiationModal .hud-window { max-height: 97dvh; }
+      #negotiationModal .hud-layout { grid-template-columns: minmax(0, 1fr); }
+      #negotiationModal .hud-top, #negotiationModal .hud-financials, #negotiationModal .hud-nav, #negotiationModal .hud-scroll, #negotiationModal .hud-footer { padding-left: 12px; padding-right: 12px; }
+      #negotiationModal .hud-question { font-size: 17px; }
+      #negotiationModal .hud-nav { align-items: start; }
+      #negotiationModal .hud-decisions { grid-template-columns: 1fr; }
+    }
   </style>
 </head>
 <body class="bg-[#0b1120] text-slate-100 min-h-screen antialiased flex flex-col selection:bg-indigo-500/30 selection:text-indigo-200">
@@ -46,17 +107,8 @@
       
       <!-- Brand & County Selector -->
       <div class="flex items-center gap-4">
-        <div class="flex items-center gap-2.5">
-          <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-600 to-violet-500 flex items-center justify-center shadow-lg shadow-indigo-500/25 font-black text-white text-base">
-            DH
-          </div>
-          <div>
-            <div class="text-sm font-extrabold tracking-tight text-white flex items-center gap-2">
-              AGENT DEAL HUNTER
-              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">PROFIT OS</span>
-            </div>
-            <div class="text-[11px] text-slate-400 font-medium">Realtor Pocket Listings &bull; Florida Cash Desk</div>
-          </div>
+        <div class="flex items-center gap-2.5 shrink-0" title="ADH — Florida Cash Desk">
+          <img src="/adh-logo.png?v=20261217_1510" alt="ADH" class="h-11 w-11 rounded-xl object-cover border border-slate-300/20 shadow-md">
         </div>
 
         <div class="h-6 w-px bg-slate-800"></div>
@@ -99,8 +151,8 @@
         <button type="button" onclick="openBotTrainingModal()" class="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-amber-600/30 via-indigo-600/30 to-amber-600/30 hover:from-amber-600/50 hover:to-indigo-600/50 border border-amber-500/40 text-amber-300 text-xs font-bold transition flex items-center gap-2 cursor-pointer shadow-md" title="Critique and teach Gemini your authentic investor voice for Brooke, Lauren, and Lana">
           <span>🎓 Golden Training Studio</span>
           <span class="text-[10px] px-2 py-0.5 rounded-full bg-slate-900/90 border border-slate-700 font-mono font-bold flex items-center gap-1.5">
-            <span class="text-indigo-300">🌿 Brooke (<span id="headerBrookeCountBadge">10</span>)</span>
-            <span class="text-slate-500">•</span>
+            <span class="hidden text-indigo-300">🌿 Brooke (<span id="headerBrookeCountBadge">10</span>)</span>
+            <span class="hidden text-slate-500">•</span>
             <span class="text-amber-300">🔨 Lauren (<span id="headerLaurenCountBadge">7</span>)</span>
             <span class="text-slate-500">•</span>
             <span class="text-emerald-300">📐 Lana (<span id="headerLanaCountBadge">8</span>)</span>
@@ -133,11 +185,11 @@
     <!-- TRIPLE-DESK SWITCHER (BROOKE OFF-MARKET VS. LAUREN ON-MARKET FIXERS VS. LANA ON-MARKET INFILL LAND) -->
     <div class="flex flex-wrap items-center justify-between gap-3 bg-slate-900/80 border border-slate-800 p-2 rounded-2xl shadow-md">
       <div class="flex items-center gap-2">
-        <button type="button" id="btnDeskBrooke" onclick="switchDesk('BROOKE')" class="px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 bg-indigo-600 text-white shadow-lg shadow-indigo-600/30 cursor-pointer">
-          <span>🌿 Brooke's Off-Market Desk</span>
-          <span class="text-[10px] px-1.5 py-0.5 rounded-full bg-white/20 font-mono">B2B Outreach</span>
+        <button type="button" id="btnDeskBrooke" onclick="switchDesk('BROOKE')" class="hidden px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 text-slate-400 hover:text-white cursor-pointer">
+          <span>🌿 Brooke's Realtor Network</span>
+          <span class="text-[10px] px-1.5 py-0.5 rounded-full bg-white/20 font-mono">MLS Relations</span>
         </button>
-        <button type="button" id="btnDeskLauren" onclick="switchDesk('LAUREN')" class="px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 text-slate-400 hover:text-white cursor-pointer">
+        <button type="button" id="btnDeskLauren" onclick="switchDesk('LAUREN')" class="px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 bg-amber-600 text-white shadow-lg shadow-amber-600/30 cursor-pointer">
           <span>🔨 Lauren's Redfin Fixers</span>
           <span id="headerLaurenBadge" class="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-mono font-bold">0</span>
         </button>
@@ -147,21 +199,24 @@
         </button>
       </div>
       <div class="flex items-center gap-3 text-xs">
-        <button type="button" onclick="openModal('sdfCompsModal')" class="px-3 py-1.5 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition" title="View Florida Department of Revenue property comp medians and parse county files">
+        <button type="button" id="btnFloridaDorComps" onclick="openModal('sdfCompsModal')" class="hidden px-3 py-1.5 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition" title="View Florida Department of Revenue property comp medians and parse county files">
           <span>📊 Florida DOR Comps</span>
+        </button>
+        <button type="button" id="btnTop407Calculator" onclick="open407CalculatorModal()" class="px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition" title="Open John's 407-Flips Calculator (MAO & Contract Adjustments)">
+          <span>🧮 407 Calculator</span>
         </button>
         <button type="button" onclick="openModal('chromeExtensionModal')" class="px-3 py-1.5 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-300 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition">
           <span>🧩 Extension Setup</span>
         </button>
-        <span id="activePersonaBadge" class="px-3 py-1 rounded-xl bg-indigo-500/10 text-indigo-300 border border-indigo-500/30 text-xs font-bold flex items-center gap-1.5">
-          <span>🌿 Brooke</span>
-          <span class="text-slate-400 font-normal">&bull; Off-Market Lead Scout</span>
+        <span id="activePersonaBadge" class="px-3 py-1 rounded-xl bg-amber-500/10 text-amber-300 border border-amber-500/30 text-xs font-bold flex items-center gap-1.5">
+          <span>🔨 Lauren</span>
+          <span class="text-slate-400 font-normal">&bull; Straight Line Fixer Underwriter</span>
         </span>
       </div>
     </div>
 
-    <!-- BROOKE'S DESK VIEW (EXISTING CRM & UNDERDOG PIPELINE) -->
-    <div id="brookeDeskView" class="space-y-6">
+    <!-- BROOKE'S DESK VIEW (HIDDEN / ARCHIVED) -->
+    <div id="brookeDeskView" class="hidden space-y-6">
 
     <!-- METRICS RIBBON (UNDERDOG MODEL & CRM FUNNEL) -->
     <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3">
@@ -184,7 +239,7 @@
           <span>⭐ The GOLD (≤80%)</span>
         </div>
         <div class="text-xl font-black text-amber-300 mt-1" id="statGoldDeals">0</div>
-        <div class="text-[10px] text-amber-300/70 mt-0.5">Off-Market &amp; Fixer</div>
+        <div class="text-[10px] text-amber-300/70 mt-0.5">Pocket Deals &amp; Fixers</div>
       </div>
 
       <div class="bg-gradient-to-br from-emerald-950/30 to-slate-900/90 border border-emerald-500/30 rounded-2xl p-3.5 shadow-sm">
@@ -242,8 +297,8 @@
           <span class="text-slate-400 text-[11px]">Pacing:</span>
           <select id="brookeDripPacing" class="bg-transparent text-indigo-300 text-xs font-semibold focus:outline-none cursor-pointer">
             <option value="45-90">45-90s (Fast)</option>
-            <option value="60-120" selected>60-120s (Standard)</option>
-            <option value="90-180">90-180s (Stealth)</option>
+            <option value="60-120">60-120s (Standard)</option>
+            <option value="90-180" selected>90-180s (Stealth)</option>
             <option value="120-240">2-4 min (Ultra-Safe)</option>
           </select>
         </div>
@@ -339,6 +394,9 @@
           <button type="button" onclick="refreshData()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold border border-slate-700 transition flex items-center gap-1.5 cursor-pointer">
             <span>🔄 Reload Data</span>
           </button>
+          <button type="button" id="btnClearBrookeDesk" onclick="clearEntireBrookeDesk()" class="px-3.5 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 hover:border-rose-500/50 text-rose-300 hover:text-rose-200 text-xs font-bold transition flex items-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-wait" title="Remove all agents, listings, and outreach from Brooke's Desk. Saves a backup first.">
+            <span>🗑️ Clear Brooke's Desk</span>
+          </button>
         </div>
       </div>
     </div>
@@ -377,7 +435,7 @@
             <span>🔨 Scraped Redfin Fixers</span>
           </div>
           <div class="text-xl font-black text-amber-300 mt-1" id="statFixersCount">0</div>
-          <div class="text-[10px] text-amber-300/70 mt-0.5">Ready for Trojan Horse Math</div>
+          <div class="text-[10px] text-amber-300/70 mt-0.5">Ready for Straight Line Math</div>
         </div>
 
         <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5 shadow-sm">
@@ -429,7 +487,7 @@
               </span>
             </div>
             <p class="text-xs text-slate-400 truncate mt-0.5" id="laurenDripSubtitle">
-              Paces Trojan Horse opening hooks (60-120s random delay) across scraped Redfin fixers in the background.
+              Paces Straight Line opening hooks (60-120s random delay) across scraped Redfin fixers in the background.
             </p>
           </div>
         </div>
@@ -508,9 +566,6 @@
 
           <!-- Right side action buttons -->
           <div class="flex items-center gap-2">
-            <button type="button" onclick="lookupAllFixerPhones()" class="px-3.5 py-1.5 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 border border-indigo-500/30 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-sm" title="Search Google & Realtor.com to automatically find phone numbers for agents with missing contacts">
-              <span>🔍 Auto-Find Numbers</span>
-            </button>
             <button type="button" id="btnToggleAllFixers" onclick="toggleAllFixerCards()" class="px-3 py-1.5 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-amber-300 text-xs font-semibold border border-slate-700 transition flex items-center gap-1.5 cursor-pointer" title="Expand or collapse all fixer cards">
               <span>⛶ Expand All</span>
             </button>
@@ -518,8 +573,8 @@
               <span>🔄 Reload</span>
             </button>
             <!-- CLEAR ENTIRE DESK BUTTON -->
-            <button type="button" onclick="clearEntireFixerDesk()" class="px-3.5 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 hover:border-rose-500/50 text-rose-300 hover:text-rose-200 text-xs font-bold transition flex items-center gap-1.5 shadow-sm cursor-pointer" title="Clear all scraped listings from Lauren's Desk and start fresh">
-              <span>🗑️ Clear Entire Desk</span>
+            <button type="button" id="btnClearLaurenDesk" onclick="clearEntireFixerDesk()" class="px-3.5 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 hover:border-rose-500/50 text-rose-300 hover:text-rose-200 text-xs font-bold transition flex items-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-wait" title="Remove all fixer listings and outreach from Lauren's Desk. Saves a backup first.">
+              <span>🗑️ Clear Lauren's Desk</span>
             </button>
           </div>
         </div>
@@ -693,9 +748,6 @@
             <button type="button" onclick="document.getElementById('lotCsvFileInput').click()" class="px-3.5 py-1.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-sm" title="Upload MLS, Redfin, or LandWatch CSV exports">
               <span>📁 Ingest CSV</span>
             </button>
-            <button type="button" id="btnLookupAllLotPhones" onclick="lookupAllLotPhones()" class="px-3.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/30 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-sm" title="Search Redfin, Google & Realtor.com to automatically enrich photos and find agent phones">
-              <span>⚡ Find Agent Phones</span>
-            </button>
             <button type="button" onclick="openAddLotModal()" class="px-3.5 py-1.5 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 border border-indigo-500/30 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-sm">
               <span>➕ Add Lot</span>
             </button>
@@ -711,8 +763,8 @@
             <button type="button" onclick="loadLots()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold border border-slate-700 transition flex items-center gap-1.5 cursor-pointer">
               <span>🔄 Reload</span>
             </button>
-            <button type="button" onclick="clearEntireLotDesk()" class="px-3.5 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 hover:border-rose-500/50 text-rose-300 hover:text-rose-200 text-xs font-bold transition flex items-center gap-1.5 shadow-sm cursor-pointer" title="Clear all listings from Lana's Desk">
-              <span>🗑️ Clear Desk</span>
+            <button type="button" id="btnClearLanaDesk" onclick="clearEntireLotDesk()" class="px-3.5 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 hover:border-rose-500/50 text-rose-300 hover:text-rose-200 text-xs font-bold transition flex items-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-wait" title="Remove all land listings and outreach from Lana's Desk. Saves a backup first.">
+              <span>🗑️ Clear Lana's Desk</span>
             </button>
           </div>
         </div>
@@ -756,58 +808,40 @@
     </div>
   </div>
 
-  <!-- SETUP CALL NEGOTIATION COPILOT MODAL (HUD) -->
-  <div id="negotiationModal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-md z-50 flex items-center justify-center p-4 hidden">
-    <div class="bg-[#0f172a] border border-slate-700/80 rounded-2xl max-w-3xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
-      <div class="p-5 border-b border-slate-800 flex items-center justify-between bg-slate-950/60">
-        <div class="flex items-center gap-2.5">
-          <div class="w-8 h-8 rounded-lg bg-amber-500/20 text-amber-300 font-bold flex items-center justify-center text-sm border border-amber-500/30">📞</div>
-          <div>
-            <h3 class="text-sm font-bold text-white">Setup Call &bull; Negotiation Copilot HUD</h3>
-            <p class="text-[11px] text-slate-400">Dynamic 5-step script &amp; live investor math helper</p>
-          </div>
+  <!-- MLS AGENT CALL HUD -->
+  <div id="negotiationModal" role="dialog" aria-modal="true" aria-labelledby="hudTitle" class="fixed inset-0 bg-slate-950/80 backdrop-blur-md z-50 flex items-center justify-center p-4 hidden">
+    <div class="hud-window bg-[#0f172a] border border-slate-700/80 rounded-2xl w-full shadow-2xl overflow-hidden">
+      <div class="hud-top">
+        <div class="min-w-0">
+          <h3 id="hudTitle" class="text-sm font-bold text-white">Setup Call <span class="text-purple-300">/ Agent Copilot</span></h3>
+          <p id="hudSubtitle" class="text-xs text-slate-400 truncate mt-1"></p>
         </div>
-        <button type="button" onclick="closeModal('negotiationModal')" class="text-slate-400 hover:text-white p-1.5 rounded-lg hover:bg-slate-800">✕</button>
+        <button type="button" onclick="closeModal('negotiationModal')" aria-label="Close agent call HUD" class="hud-icon-button">&#10005;</button>
       </div>
-
-      <div class="p-6 overflow-y-auto space-y-6 flex-1 text-xs">
-        <!-- Target Numbers Bar -->
-        <div class="grid grid-cols-4 gap-3 bg-slate-900 border border-slate-800 rounded-xl p-3.5 text-center font-mono">
-          <div>
-            <div class="text-[10px] text-slate-400 font-sans uppercase">Est. ARV</div>
-            <div class="text-sm font-bold text-white mt-0.5" id="hudArv">$0</div>
-          </div>
-          <div>
-            <div class="text-[10px] text-slate-400 font-sans uppercase">Rehab Est.</div>
-            <div class="text-sm font-bold text-amber-400 mt-0.5" id="hudRehab">$0</div>
-          </div>
-          <div>
-            <div class="text-[10px] text-slate-400 font-sans uppercase">Target Cash Range</div>
-            <div class="text-sm font-bold text-emerald-400 mt-0.5" id="hudRange">$0 - $0</div>
-          </div>
-          <div>
-            <div class="text-[10px] text-slate-400 font-sans uppercase">Formula MAO</div>
-            <div class="text-sm font-bold text-indigo-400 mt-0.5" id="hudMao">$0</div>
-          </div>
-        </div>
-
-        <!-- 5-Step Call Script -->
-        <div class="space-y-3.5" id="hudStepsContainer">
-          <!-- Injected dynamically -->
+      <!-- Outside the scroll area so financials and the relationship shortcut stay visible. -->
+      <div class="hud-financials" aria-label="Our underwriting">
+        <div><span>Asking</span><strong id="hudAsking">&mdash;</strong></div>
+        <div><span>Our ARV</span><strong id="hudArv">&mdash;</strong></div>
+        <div><span>Our repairs</span><strong id="hudRehab">&mdash;</strong></div>
+        <div><span>Cash offer</span><strong id="hudMao" class="text-emerald-300">&mdash;</strong></div>
+      </div>
+      <div class="hud-nav">
+        <span id="hudCalculationSource" class="text-[11px] text-slate-400"></span>
+        <button type="button" onclick="showHudStage(5)" class="hud-connection-button">Agent Connection &#8599;</button>
+      </div>
+      <div id="hudScrollArea" class="hud-scroll">
+        <div class="hud-layout">
+          <div class="space-y-2" id="hudStepsContainer"></div>
+          <details id="hudNotesPanel" class="hud-notes" open>
+            <summary>Agent notes <span id="hudNotesStatus" role="status" aria-live="polite">Saved</span></summary>
+            <div id="hudNotesFields" class="space-y-3 mt-3"></div>
+            <button id="hudSaveNotes" type="button" onclick="saveHudNotes()" class="hud-secondary mt-3 w-full">Save notes</button>
+          </details>
         </div>
       </div>
-
-      <div class="p-4 border-t border-slate-800 bg-slate-950/80 flex items-center justify-between">
-        <button type="button" onclick="openPocketDealPrompt()" class="px-4 py-2 rounded-xl text-xs font-bold bg-fuchsia-600/20 text-fuchsia-300 border border-fuchsia-500/40 hover:bg-fuchsia-600/30 transition">
-          + Log Pocket Deal
-        </button>
-
-        <div class="flex items-center gap-2">
-          <button type="button" onclick="closeModal('negotiationModal')" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white">Close</button>
-          <button type="button" onclick="launchContractFromHud()" class="px-5 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white shadow-lg shadow-purple-600/30 flex items-center gap-2">
-            <span>🖋️ Agreed! Launch FAR/BAR</span>
-          </button>
-        </div>
+      <div class="hud-footer">
+        <button type="button" onclick="openPocketDealPrompt()" class="hud-secondary">+ Log pocket deal</button>
+        <button type="button" onclick="launchContractFromHud()" class="hud-primary">Prepare FAR/BAR</button>
       </div>
     </div>
   </div>
@@ -1013,11 +1047,12 @@
             </button>
           </div>
           <select id="smsTemplateSelect" onchange="applySmsTemplate(this.value)" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500 cursor-pointer">
-            <option value="icebreaker">1. 🎯 Active Listing Icebreaker (Off Market Fixer Hunt)</option>
-            <option value="double_comm">2. 💰 Double Dip Commission Hook (Top Producer)</option>
-            <option value="checkin">3. 🔄 30 Day Periodic Check In (Drip Cadence)</option>
-            <option value="backup_offer">4. ⚡ Direct As Is Cash Backup Offer on Listing</option>
-            <option value="loi_offer">5. 📝 Direct Cash LOI Offer (ARV &amp; Rehab Breakdown)</option>
+            <option value="icebreaker">1. 🎯 Step 1: Curiosity Hook ("Can you help me buy a house?")</option>
+            <option value="fixer_opener">2. 📋 Step 2: Fixer Opener ("Looking for fixer projects...")</option>
+            <option value="double_comm">3. 🏡 Fixer Infill Inquiry ("Looking for fixers...")</option>
+            <option value="checkin">4. 🔄 30 Day Periodic Check In (Drip Cadence)</option>
+            <option value="backup_offer">5. ⚡ Direct As Is Backup Offer (14 Day Close)</option>
+            <option value="loi_offer">6. 📝 Direct Written LOI Offer (ARV &amp; Rehab Breakdown)</option>
           </select>
         </div>
 
@@ -1140,7 +1175,7 @@
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label class="text-[10px] text-slate-400 block mb-1">Property Address</label>
-            <input type="text" id="contractPropertyAddress" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-white">
+            <input type="text" id="contractPropertyAddress" onblur="maybeAutoContractParcelLookup()" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-white">
           </div>
           <div>
             <label class="text-[10px] text-slate-400 block mb-1">Listing Agent Email (Signer / Presenter)</label>
@@ -1159,19 +1194,21 @@
           </div>
           <div>
             <label class="text-[10px] text-slate-400 block mb-1">Inspection Days</label>
-            <input type="number" id="contractInspection" value="5" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white">
+            <input type="number" id="contractInspection" value="7" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white">
           </div>
           <div>
-            <label class="text-[10px] text-slate-400 block mb-1">Close Timeline (Days)</label>
-            <input type="number" id="contractClosing" value="21" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white">
+            <label class="text-[10px] text-slate-400 block mb-1">Close Timeline</label>
+            <input type="text" id="contractClosing" value="21 days or sooner" placeholder="21 days or sooner" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white">
           </div>
         </div>
 
         <!-- Full FAR/BAR & LOI Form Fields (Expandable) -->
         <details id="contractAdvancedDetails" class="bg-slate-900/80 border border-slate-800 rounded-xl p-3 text-xs" open>
           <summary class="font-bold text-slate-300 cursor-pointer flex items-center justify-between select-none">
-            <span class="flex items-center gap-1.5">
+            <span class="flex items-center gap-2">
               <span>📋</span> Complete FAR/BAR &amp; LOI Form Fields
+              <span id="contractParcelBadge" class="hidden text-[10px] font-semibold px-2 py-0.5 rounded-full border"></span>
+              <button type="button" id="btnRefreshParcelLookup" onclick="event.preventDefault(); event.stopPropagation(); runContractParcelLookup(true);" title="Re-run Florida Statewide Parcel GIS lookup" class="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 cursor-pointer transition">↻ GIS</button>
             </span>
             <span class="text-[10px] text-purple-400 font-normal">Click to edit legal details ▾</span>
           </summary>
@@ -1190,7 +1227,7 @@
             <div class="grid grid-cols-3 gap-3">
               <div>
                 <label class="text-[10px] text-slate-400 block mb-1">City</label>
-                <input type="text" id="contractCity" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white">
+                <input type="text" id="contractCity" onblur="maybeAutoContractParcelLookup()" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white">
               </div>
               <div>
                 <label class="text-[10px] text-slate-400 block mb-1">County</label>
@@ -1198,7 +1235,7 @@
               </div>
               <div>
                 <label class="text-[10px] text-slate-400 block mb-1">Zip Code</label>
-                <input type="text" id="contractZip" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-mono text-white">
+                <input type="text" id="contractZip" onblur="maybeAutoContractParcelLookup()" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-mono text-white">
               </div>
             </div>
 
@@ -1242,10 +1279,15 @@
           </div>
         </details>
 
+        <div>
+          <label class="text-[11px] font-semibold text-slate-300 block mb-1">Additional Terms <span class="text-slate-500 font-normal">(Optional — leave blank if none)</span></label>
+          <textarea id="contractAdditionalTerms" rows="3" placeholder="Type any custom additional terms here if needed (prints in Section 23 on Page 7)..." class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-200 placeholder-slate-500 focus:border-purple-500 focus:outline-none resize-y"></textarea>
+        </div>
+
         <div id="contractInvestorProtections" class="bg-purple-950/20 border border-purple-500/20 rounded-xl p-3 text-[11px] text-purple-300/90 space-y-1.5">
           <div class="font-bold text-purple-200">✓ Florida Investor Protections Pre-Filled</div>
           <div class="flex items-center gap-2">
-            <span class="text-emerald-400 font-bold">✓ Par 7:</span> <span>May assign &amp; thereby be released from liability</span>
+            <span class="text-emerald-400 font-bold">✓ Par 7:</span> <span>May assign but not be released from liability</span>
           </div>
           <div class="flex items-center gap-2">
             <span class="text-emerald-400 font-bold">✓ Par 9(c):</span> <span>Buyer designates Closing Agent &amp; pays Owner's Policy and fees</span>
@@ -1257,16 +1299,19 @@
 
         <div id="contractModalAlert" class="hidden p-3 rounded-xl text-xs font-semibold"></div>
 
-        <!-- FAR/BAR Actions (PandaDoc E-Sign or Official 14-Page PDF) -->
-        <div id="contractFarbarActions" class="flex items-center justify-between pt-2">
+        <!-- FAR/BAR Actions (Download PDF, Email Contract + Comps, or Final PandaDoc E-Sign) -->
+        <div id="contractFarbarActions" class="flex flex-wrap items-center justify-between gap-2 pt-2">
           <button type="button" onclick="downloadContractPdf()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition flex items-center gap-1.5 cursor-pointer">
-            <span>📄 Download FAR/BAR PDF (14-Page)</span>
+            <span>📄 Download FAR/BAR PDF</span>
           </button>
 
-          <div class="flex items-center gap-2">
-            <button type="button" onclick="closeModal('contractModal')" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white">Cancel</button>
-            <button type="submit" id="btnDispatchContract" class="px-5 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white shadow-lg shadow-purple-600/30 flex items-center gap-1.5 cursor-pointer">
-              <span>🖋️ Send for E-Sign via PandaDoc</span>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="closeModal('contractModal')" class="px-3 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white">Cancel</button>
+            <button type="button" id="btnEmailFarbarWithComps" onclick="sendFarbarEmailWithComps()" class="px-4 py-2 rounded-xl text-xs font-bold bg-cyan-600 hover:bg-cyan-500 text-white shadow-lg shadow-cyan-600/30 flex items-center gap-1.5 cursor-pointer" title="Email pre-filled 14-page FAR/BAR PDF + Comp Report PDF directly via SMTP2GO">
+              <span>✉️ Email Contract + Comps</span>
+            </button>
+            <button type="submit" id="btnDispatchContract" class="px-4 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white shadow-lg shadow-purple-600/30 flex items-center gap-1.5 cursor-pointer" title="Final execution only — send contract for e-signature via PandaDoc">
+              <span>🖋️ Send Final Contract (PandaDoc)</span>
             </button>
           </div>
         </div>
@@ -1980,7 +2025,7 @@
                 <span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">📐 Lana (<span id="modalLanaCountBadge">8</span>)</span>
               </div>
             </div>
-            <p class="text-xs text-slate-400 mt-0.5">Review, test, and critique Gemini voice responses for Brooke (Off Market Leads), Lauren (Fixers), and Lana (Infill Land).</p>
+            <p class="text-xs text-slate-400 mt-0.5">Review, test, and critique Gemini voice responses for Brooke (Realtor Network), Lauren (Fixers), and Lana (Infill Land).</p>
           </div>
         </div>
         <button type="button" onclick="closeModal('botTrainingModal')" class="text-slate-400 hover:text-white text-lg p-1.5 rounded-lg hover:bg-slate-800 transition">✕</button>
@@ -1989,7 +2034,7 @@
       <!-- Dedicated Desk Switcher Tabs -->
       <div class="flex items-center gap-2 p-1.5 bg-slate-950 rounded-2xl border border-slate-800 flex-shrink-0">
         <button type="button" id="studioDeskBrooke" onclick="setStudioDeskFilter('BROOKE')" class="flex-1 py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow-lg shadow-indigo-600/30 border border-indigo-400 cursor-pointer transition">
-          <span>🌿 Brooke (Off Market)</span>
+          <span>🌿 Brooke (Realtor Network)</span>
           <span id="deskBrookeCountBadge" class="text-[10px] px-2 py-0.5 rounded-full bg-indigo-950 font-mono text-indigo-200 border border-indigo-400/30">10 Stages</span>
         </button>
         <button type="button" id="studioDeskLauren" onclick="setStudioDeskFilter('LAUREN')" class="flex-1 py-2 px-3 rounded-xl text-xs font-medium flex items-center justify-center gap-2 bg-slate-900/60 text-slate-400 hover:text-white border border-slate-800 cursor-pointer transition">
@@ -2131,7 +2176,7 @@
           <div class="w-8 h-8 rounded-xl bg-amber-500/20 text-amber-300 font-bold flex items-center justify-center text-sm border border-amber-500/30">🧩</div>
           <div>
             <h3 class="text-sm font-bold text-white">407 Flips &bull; Lauren's Redfin Chrome Plugin</h3>
-            <p class="text-[11px] text-slate-400">1 click property scraper &amp; Trojan Horse Underwriter</p>
+            <p class="text-[11px] text-slate-400">1 click property scraper &amp; Straight Line Underwriter</p>
           </div>
         </div>
         <button type="button" onclick="closeModal('chromeExtensionModal')" class="text-slate-400 hover:text-white p-1 rounded-lg">✕</button>
@@ -2192,7 +2237,7 @@
           <div class="w-8 h-8 rounded-xl bg-indigo-500/20 text-indigo-300 font-bold flex items-center justify-center text-sm border border-indigo-500/30">💬</div>
           <div>
             <h3 class="text-sm font-bold text-white">Simulate Agent Inbound Reply</h3>
-            <p class="text-[11px] text-slate-400" id="fixerInboundSubtitle">Test Lauren's Socratic Trojan Horse Engine</p>
+            <p class="text-[11px] text-slate-400" id="fixerInboundSubtitle">Test Lauren's Straight Line Engine</p>
           </div>
         </div>
         <div class="flex items-center gap-2">
@@ -2234,7 +2279,7 @@
 
         <div id="fixerInboundResultBox" class="hidden p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2 text-xs">
           <div class="flex items-center justify-between text-[11px]">
-            <span class="font-bold text-amber-400">🤖 Lauren's Trojan Horse Analysis:</span>
+            <span class="font-bold text-amber-400">🤖 Lauren's Straight Line Analysis:</span>
             <span id="fixerInboundNodeBadge" class="px-2 py-0.5 rounded text-[10px] font-mono bg-indigo-500/20 text-indigo-300">...</span>
           </div>
           <p id="fixerInboundReason" class="text-slate-400 text-[11px] italic"></p>
@@ -2256,6 +2301,335 @@
     </div>
   </div>
 
+  <!-- 407FLIPS MASTER UNDERWRITING REPORT MODAL (BROOKE & LAUREN DESKS) -->
+  <div id="underwrite407FlipsModal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
+    <div class="bg-[#0b1220] border border-amber-500/50 rounded-2xl w-full max-w-4xl shadow-2xl p-5 sm:p-6 space-y-4 my-auto max-h-[92vh] overflow-y-auto">
+      
+      <!-- MODAL HEADER -->
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-500/20 to-orange-500/20 text-amber-400 font-black flex items-center justify-center text-lg border border-amber-500/30 shadow-sm">
+            407
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <h3 class="text-base font-black text-white tracking-wide">407FLIPS DEAL UNDERWRITING REPORT</h3>
+              <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">JOHN'S STANDARD</span>
+            </div>
+            <p class="text-xs text-slate-400" id="u407Sub">8-Point Compliance • Florida 4-Point Systems Triggers • Underwriting Rehab &amp; MAO Breakdown</p>
+          </div>
+        </div>
+        <button type="button" onclick="closeModal('underwrite407FlipsModal')" class="text-slate-400 hover:text-white p-2 rounded-xl bg-slate-900 border border-slate-800">✕</button>
+      </div>
+
+      <!-- PROPERTY & OFFER TARGET HERO -->
+      <div class="bg-gradient-to-r from-slate-900 via-slate-950 to-slate-900 border border-slate-800 rounded-xl p-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+        <div>
+          <div class="text-xs text-slate-400" id="u407Meta">Florida Property</div>
+          <div class="text-lg font-black text-white" id="u407Address">...</div>
+          <div class="text-xs text-amber-400 font-mono mt-0.5" id="u407ListAndArv">List: $0 • ARV: $0</div>
+        </div>
+        <div class="flex items-center gap-3">
+          <div class="text-right bg-slate-900/90 border border-emerald-500/30 p-2.5 rounded-xl">
+            <div class="text-[10px] text-emerald-400 font-bold uppercase">407flips Max Allowable Offer (MAO)</div>
+            <div class="text-2xl font-black text-emerald-300 font-mono" id="u407Mao">$0</div>
+            <div class="text-[10px] text-slate-400" id="u407DispoNote">Dispo Price = MAO • Wholesale Fee: $0</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3-TIER OFFERS BAR (LOI TERMS) -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <div class="bg-slate-950 p-3 rounded-xl border border-rose-500/30 space-y-1">
+          <div class="flex items-center justify-between text-[11px]">
+            <span class="text-rose-400 font-bold">1. Clean Cash (Quick Close)</span>
+            <span class="text-[9px] px-1.5 py-0.5 rounded bg-rose-950 text-rose-300 border border-rose-800 font-mono">96% MAO</span>
+          </div>
+          <div class="text-xl font-black text-white font-mono" id="u407Offer1">$0</div>
+          <div class="text-[10px] text-slate-400 leading-snug" id="u407Offer1Terms">7-day close, 1% non-refundable EMD, zero contingencies, buyer pays closing.</div>
+        </div>
+
+        <div class="bg-slate-950 p-3 rounded-xl border border-emerald-500/40 space-y-1">
+          <div class="flex items-center justify-between text-[11px]">
+            <span class="text-emerald-400 font-bold">2. Cash (5-Day Inspection)</span>
+            <span class="text-[9px] px-1.5 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-800 font-mono">Contract Target</span>
+          </div>
+          <div class="text-xl font-black text-emerald-300 font-mono" id="u407Offer2">$0</div>
+          <div class="text-[10px] text-slate-400 leading-snug" id="u407Offer2Terms">1% EMD, 5-day inspection, seller's preferred timeline, 3-day expiry, buyer pays closing.</div>
+        </div>
+
+        <div class="bg-slate-950 p-3 rounded-xl border border-cyan-500/30 space-y-1">
+          <div class="flex items-center justify-between text-[11px]">
+            <span class="text-cyan-400 font-bold">3. Terms / Novation Anchor</span>
+            <span class="text-[9px] px-1.5 py-0.5 rounded bg-cyan-950 text-cyan-300 border border-cyan-800 font-mono">68% ARV</span>
+          </div>
+          <div class="text-xl font-black text-cyan-300 font-mono" id="u407Offer3">$0</div>
+          <div class="text-[10px] text-slate-400 leading-snug" id="u407Offer3Terms">Higher price point structured via Novation Agreement or Seller Financing.</div>
+        </div>
+      </div>
+
+      <!-- FLORIDA 4-POINT INSURANCE & SYSTEMS RISK TRIGGERS -->
+      <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3.5 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="text-amber-400 font-bold text-xs uppercase tracking-wider">🚨 Florida 4-Point Insurance &amp; Systems Risk Triggers</span>
+            <span class="text-[10px] px-2 py-0.5 rounded font-mono font-bold bg-amber-500/20 text-amber-300" id="u407TriggerCount">0 Triggers</span>
+          </div>
+          <div class="text-[10px] text-slate-400 font-mono" id="u407SystemsCost">Negotiation Ammo Only</div>
+        </div>
+        <div id="u407TriggersContainer" class="space-y-2">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+
+      <!-- UNDERWRITING REHAB & 9% FEES + 15% PROFIT BREAKDOWN -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+        <!-- Underwriting Rehab Summary (Matches Get ARV) -->
+        <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3.5 space-y-2">
+          <div class="text-[11px] font-bold text-slate-300 uppercase tracking-wider flex items-center justify-between">
+            <span>Underwriting Rehab Budget</span>
+            <span class="text-[10px] text-amber-400 font-mono" id="u407RehabTierBadge">Medium Rehab</span>
+          </div>
+          <div class="space-y-1.5 text-xs font-mono">
+            <div class="flex items-center justify-between bg-slate-900/60 p-2 rounded-lg border border-slate-800">
+              <span class="text-slate-300">Underwriting Rehab Total:</span>
+              <span class="font-bold text-amber-300" id="u407RehabTotal">$0</span>
+            </div>
+            <div class="flex items-center justify-between bg-slate-900/60 p-2 rounded-lg border border-slate-800">
+              <span class="text-slate-300">Rate / Living Area:</span>
+              <span class="font-bold text-slate-200" id="u407RehabRate">$0/sqft</span>
+            </div>
+            <div class="text-[10px] text-emerald-300/90 font-sans leading-tight pt-1" id="u407CompletedCapex">
+              Matches Get ARV / Desk Underwriting (4-Point triggers are negotiation ammo only and are not added on top).
+            </div>
+          </div>
+        </div>
+
+        <!-- 407flips Fees & Profit Deductions (9% Fees + 15% Profit = 24%) -->
+        <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3.5 space-y-2">
+          <div class="text-[11px] font-bold text-slate-300 uppercase tracking-wider flex items-center justify-between">
+            <span>407flips 9% Fees &amp; 15% Profit Deductions</span>
+            <span class="text-[10px] text-emerald-400 font-mono">24% Total</span>
+          </div>
+          <div class="space-y-1 text-[11px] font-mono">
+            <div class="flex items-center justify-between text-slate-400">
+              <span>• Closing Costs (2%):</span>
+              <span id="u407Closing">$0</span>
+            </div>
+            <div class="flex items-center justify-between text-slate-400">
+              <span>• Carrying Costs (2%):</span>
+              <span id="u407Carrying">$0</span>
+            </div>
+            <div class="flex items-center justify-between text-slate-400">
+              <span>• Agent Commissions (5%):</span>
+              <span id="u407Comm">$0</span>
+            </div>
+            <div class="flex items-center justify-between text-slate-400">
+              <span>• Flipper Net Profit (15%):</span>
+              <span id="u407Profit">$0</span>
+            </div>
+            <div class="flex items-center justify-between text-amber-300 font-bold pt-1 border-t border-slate-800">
+              <span>Total 9% Fees + 15% Profit:</span>
+              <span id="u407TotalFriction">$0</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 8-POINT COMPLIANCE AUDIT -->
+      <div class="bg-slate-950/60 border border-slate-800 rounded-xl p-3 space-y-1.5">
+        <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider flex items-center justify-between">
+          <span>407flips 8-Point Compliance Audit</span>
+          <span class="text-[10px] text-emerald-400 font-bold" id="u407AuditStatus">✅ PASSED (8/8)</span>
+        </div>
+        <div id="u407AuditPoints" class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-[10px]">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+
+      <!-- MODAL FOOTER & ACTIONS -->
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800">
+        <button type="button" onclick="closeModal('underwrite407FlipsModal')" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white cursor-pointer">
+          Close
+        </button>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="copy407FlipsReportToClipboard()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-bold transition cursor-pointer flex items-center gap-1.5">
+            <span>📋 Copy Negotiation Ammo</span>
+          </button>
+          <button type="button" id="btnPushOfferToDesk" onclick="push407FlipsOfferToDesk()" class="px-5 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-slate-950 font-black text-xs shadow-lg shadow-amber-600/30 cursor-pointer flex items-center gap-1.5">
+            <span>🎯 Apply Offer &amp; Save Underwriting</span>
+          </button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- 407-FLIPS CALCULATOR MODAL (JOHN'S SHEET — POST-OFFER / CONTRACT ADJUSTMENTS) -->
+  <div id="calc407Modal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
+    <div class="bg-[#0b1220] border border-emerald-500/50 rounded-2xl w-full max-w-2xl shadow-2xl p-5 sm:p-6 space-y-4 my-auto max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-emerald-500/20 text-emerald-300 font-black flex items-center justify-center text-lg border border-emerald-500/40">
+            🧮
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <h3 class="text-base font-black text-white tracking-wide">407-FLIPS CALCULATOR</h3>
+              <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">JOHN'S SHEET</span>
+            </div>
+            <p class="text-xs text-slate-400" id="calc407Subtitle">Dispo Price (MAO) = ARV - Rehab - 9% Fees - 15% Profit • Offer Price = MAO - Wholesale Fee</p>
+          </div>
+        </div>
+        <button type="button" onclick="closeModal('calc407Modal')" class="text-slate-400 hover:text-white p-2 rounded-xl bg-slate-900 border border-slate-800 cursor-pointer">✕</button>
+      </div>
+
+      <input type="hidden" id="calc407FixerId">
+
+      <!-- Property Banner -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3 flex items-center justify-between text-xs">
+        <div>
+          <div class="text-[10px] text-slate-400 uppercase font-semibold">Property / Deal</div>
+          <div class="text-sm font-black text-white" id="calc407Address">Standalone Calculation</div>
+        </div>
+        <div class="text-right">
+          <div class="text-[10px] text-slate-400 uppercase">Current Card MAO</div>
+          <div class="text-sm font-mono font-bold text-amber-300" id="calc407CurrentMao">—</div>
+        </div>
+      </div>
+
+      <!-- Core Inputs -->
+      <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
+        <div>
+          <label class="block text-[10px] text-slate-400 uppercase font-semibold mb-1">ARV ($)</label>
+          <input type="number" id="calc407Arv" step="1000" min="0" oninput="recalc407SheetLive()" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm font-mono font-bold text-cyan-300 focus:outline-none focus:border-emerald-500">
+        </div>
+        <div>
+          <label class="block text-[10px] text-slate-400 uppercase font-semibold mb-1">House Sqft</label>
+          <input type="number" id="calc407Sqft" step="10" min="0" oninput="recalc407SheetLive()" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm font-mono text-white focus:outline-none focus:border-emerald-500">
+        </div>
+        <div class="col-span-2 sm:col-span-1">
+          <label class="block text-[10px] text-slate-400 uppercase font-semibold mb-1">Flipper Profit (%)</label>
+          <input type="number" id="calc407ProfitPct" value="15" step="1" min="0" max="50" oninput="recalc407SheetLive()" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm font-mono text-white focus:outline-none focus:border-emerald-500">
+        </div>
+      </div>
+
+      <!-- Sheet Rehab Tier Table Selector -->
+      <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3.5 space-y-2.5 text-xs">
+        <div class="flex items-center justify-between">
+          <label class="text-[11px] font-bold text-amber-300 uppercase tracking-wider">Rehab Tier ($/sqft — 407-Flips Sheet)</label>
+          <span class="font-mono text-xs font-bold text-amber-300" id="calc407RehabRateBadge">$35/sqft</span>
+        </div>
+        <select id="calc407RehabTier" onchange="recalc407SheetLive()" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs font-semibold text-white focus:outline-none focus:border-amber-500 cursor-pointer">
+          <option value="0" data-label="Turn Key">Turn Key — $0 / sqft</option>
+          <option value="25" data-label="Lipstick">Lipstick — $25 / sqft</option>
+          <option value="30" data-label="L.G. Cosmetics">L.G. Cosmetics — $30 / sqft</option>
+          <option value="35" data-label="M.G. Cosmetics" selected>M.G. Cosmetics — $35 / sqft (Default)</option>
+          <option value="40" data-label="M.G. Cosmetics">M.G. Cosmetics — $40 / sqft</option>
+          <option value="45" data-label="H.G. Cosmetics">H.G. Cosmetics — $45 / sqft</option>
+          <option value="50" data-label="Medium Rehab">Medium Rehab — $50 / sqft</option>
+          <option value="55" data-label="Medium High Grade">Medium High Grade — $55 / sqft</option>
+          <option value="60" data-label="Full Gut">Full Gut — $60 / sqft</option>
+          <option value="65" data-label="Full Gut High Grade">Full Gut High Grade — $65 / sqft</option>
+          <option value="75" data-label="Million Dollars Homes">Million Dollars Homes — $75 / sqft</option>
+          <option value="125" data-label="New Build ($125)">New Build — $125 / sqft</option>
+          <option value="150" data-label="New Build ($150)">New Build — $150 / sqft</option>
+          <option value="175" data-label="New Build ($175)">New Build — $175 / sqft</option>
+        </select>
+
+        <!-- High Ticket Items -->
+        <div class="pt-2 border-t border-slate-800/80 space-y-2">
+          <div class="flex flex-wrap items-center gap-3 text-[11px]">
+            <span class="text-slate-400 font-semibold uppercase text-[10px]">High Ticket Items:</span>
+            <label class="flex items-center gap-1.5 text-slate-300 cursor-pointer">
+              <input type="checkbox" id="calc407HtRoof" onchange="recalc407SheetLive()" class="rounded bg-slate-800 border-slate-700 text-amber-500">
+              <span>Roof ($12.5k)</span>
+            </label>
+            <label class="flex items-center gap-1.5 text-slate-300 cursor-pointer">
+              <input type="checkbox" id="calc407HtHvac" onchange="recalc407SheetLive()" class="rounded bg-slate-800 border-slate-700 text-amber-500">
+              <span>HVAC ($6k)</span>
+            </label>
+            <label class="flex items-center gap-1.5 text-slate-300 cursor-pointer">
+              <input type="checkbox" id="calc407HtRepipe" onchange="recalc407SheetLive()" class="rounded bg-slate-800 border-slate-700 text-amber-500">
+              <span>Re-pipe ($15k)</span>
+            </label>
+            <label class="flex items-center gap-1.5 text-slate-300 cursor-pointer">
+              <input type="checkbox" id="calc407HtWh" onchange="recalc407SheetLive()" class="rounded bg-slate-800 border-slate-700 text-amber-500">
+              <span>Water Heater ($3k)</span>
+            </label>
+            <label class="flex items-center gap-1.5 text-slate-300 cursor-pointer">
+              <input type="checkbox" id="calc407HtElec" onchange="recalc407SheetLive()" class="rounded bg-slate-800 border-slate-700 text-amber-500">
+              <span>Panel ($4k)</span>
+            </label>
+          </div>
+          <div class="flex items-center justify-between gap-2">
+            <label class="text-[11px] text-slate-400">Other / Custom High Ticket ($):</label>
+            <input type="number" id="calc407HtCustom" value="0" step="500" min="0" oninput="recalc407SheetLive()" class="w-36 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1 text-xs font-mono text-amber-300 text-right focus:outline-none focus:border-amber-500">
+          </div>
+        </div>
+      </div>
+
+      <!-- Wholesale Fee Control (Defaults to $10,000, adjustable to $0) -->
+      <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div>
+          <label class="block text-[11px] font-bold text-slate-200">Wholesale Fee ($)</label>
+          <p class="text-[10px] text-slate-400">Defaults to $10,000 — NOT part of MAO. Adjust up, down, or to $0 per deal.</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <div class="flex items-center gap-1">
+            <button type="button" onclick="setCalc407WholesaleFee(0)" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 text-[10px] font-mono font-bold cursor-pointer">$0</button>
+            <button type="button" onclick="setCalc407WholesaleFee(5000)" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 text-[10px] font-mono font-bold cursor-pointer">$5k</button>
+            <button type="button" onclick="setCalc407WholesaleFee(10000)" class="px-2 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 text-[10px] font-mono font-bold cursor-pointer">$10k</button>
+            <button type="button" onclick="setCalc407WholesaleFee(15000)" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 text-[10px] font-mono font-bold cursor-pointer">$15k</button>
+          </div>
+          <input type="number" id="calc407WholesaleFee" value="10000" step="500" min="0" oninput="recalc407SheetLive()" class="w-28 bg-slate-900 border border-emerald-500/50 rounded-xl px-2.5 py-1.5 text-sm font-mono font-bold text-emerald-300 text-right focus:outline-none focus:border-emerald-400">
+        </div>
+      </div>
+
+      <!-- Exact Sheet Math Breakdown -->
+      <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs font-mono">
+        <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-2.5">
+          <div class="text-[10px] text-slate-400 font-sans">Rehab Cost</div>
+          <div class="text-sm font-bold text-amber-300 mt-0.5" id="calc407OutRehab">$0</div>
+        </div>
+        <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-2.5">
+          <div class="text-[10px] text-slate-400 font-sans">Closing 2% + Carry 2% + Comm 5%</div>
+          <div class="text-sm font-bold text-slate-200 mt-0.5" id="calc407OutFees">$0</div>
+        </div>
+        <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-2.5">
+          <div class="text-[10px] text-slate-400 font-sans">Flipper Profit (15%)</div>
+          <div class="text-sm font-bold text-slate-200 mt-0.5" id="calc407OutProfit">$0</div>
+        </div>
+      </div>
+
+      <!-- Primary Results: Dispo Price (MAO) vs Offer / Contract Price -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div class="bg-emerald-950/40 border border-emerald-500/40 rounded-xl p-3.5">
+          <div class="text-[10px] text-emerald-300 font-bold uppercase tracking-wider">Dispo Price / MAO (No Wholesale Fee)</div>
+          <div class="text-2xl font-black text-emerald-300 font-mono mt-1" id="calc407OutMao">$0</div>
+          <div class="text-[10px] text-slate-400 mt-0.5">ARV − Rehab − 9% Fees − 15% Profit</div>
+        </div>
+        <div class="bg-cyan-950/40 border border-cyan-500/40 rounded-xl p-3.5">
+          <div class="text-[10px] text-cyan-300 font-bold uppercase tracking-wider">Contract / Offer Price (After Wholesale Fee)</div>
+          <div class="text-2xl font-black text-cyan-300 font-mono mt-1" id="calc407OutOffer">$0</div>
+          <div class="text-[10px] text-slate-400 mt-0.5" id="calc407OutOfferNote">Dispo Price − $10,000 Wholesale Fee</div>
+        </div>
+      </div>
+
+      <!-- Footer -->
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800">
+        <button type="button" onclick="closeModal('calc407Modal')" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white cursor-pointer">
+          Close
+        </button>
+        <div class="flex items-center gap-2">
+          <button type="button" id="btnApply407Calc" onclick="apply407CalculatorToDeal()" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs shadow-lg shadow-emerald-600/30 cursor-pointer flex items-center gap-1.5">
+            <span>💾 Apply Adjusted Numbers for Contract</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- LANA INFILL RESIDUAL UNDERWRITING DRAWER / MODAL -->
   <div id="underwriteLotModal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
     <div class="bg-slate-900 border border-emerald-500/40 rounded-2xl w-full max-w-2xl shadow-2xl p-6 space-y-4 my-auto">
@@ -2263,8 +2637,8 @@
         <div class="flex items-center gap-2.5">
           <div class="w-8 h-8 rounded-xl bg-emerald-500/20 text-emerald-300 font-bold flex items-center justify-center text-sm border border-emerald-500/30">📐</div>
           <div>
-            <h3 class="text-sm font-bold text-white">Infill Residual Land Underwriting</h3>
-            <p class="text-[11px] text-slate-400" id="underwriteLotHeaderSub">Adjust construction specs &amp; margin targets</p>
+            <h3 class="text-sm font-bold text-white">Infill Land Comp Underwriting</h3>
+            <p class="text-[11px] text-slate-400" id="underwriteLotHeaderSub">Adjust local sold land comp value &amp; offer targets</p>
           </div>
         </div>
         <button type="button" onclick="closeModal('underwriteLotModal')" class="text-slate-400 hover:text-white p-1 rounded-lg">✕</button>
@@ -2283,7 +2657,7 @@
             <span class="font-bold text-amber-300 font-mono text-sm" id="uwLotListPrice">$0</span>
           </div>
           <div class="flex items-center justify-between">
-            <span class="text-slate-400">60% Asking Offer Target:</span>
+            <span class="text-slate-400">Opening Offer Target:</span>
             <span class="font-bold text-emerald-400 font-mono text-sm" id="uwLotOfferPrice">$0</span>
           </div>
         </div>
@@ -2291,28 +2665,23 @@
         <!-- Underwriting Parameters Form -->
         <div class="space-y-3 text-xs">
           <div>
-            <label class="block text-[11px] font-semibold text-slate-400 mb-1">Finished New-Build Resale Value ($):</label>
-            <input type="number" id="uwFinishedValue" oninput="calculateLotResidualLive()" class="w-full bg-[#0b1220] border border-slate-700/80 rounded-xl p-2.5 text-xs text-white font-mono focus:outline-none focus:border-emerald-500">
-            <span class="text-[10px] text-slate-500" id="uwCompBenchmarkNote">FL DOR Comp Median Benchmark</span>
-          </div>
-
-          <div>
-            <label class="block text-[11px] font-semibold text-slate-400 mb-1">Planned Home Size (SqFt):</label>
-            <input type="number" id="uwPlannedSqft" value="2000" oninput="calculateLotResidualLive()" class="w-full bg-[#0b1220] border border-slate-700/80 rounded-xl p-2.5 text-xs text-white font-mono focus:outline-none focus:border-emerald-500">
+            <label class="block text-[11px] font-semibold text-slate-400 mb-1">Local Sold Land Comp Value ($):</label>
+            <input type="number" id="uwLandCompValue" oninput="calculateLotResidualLive()" class="w-full bg-[#0b1220] border border-slate-700/80 rounded-xl p-2.5 text-xs text-white font-mono focus:outline-none focus:border-emerald-500">
+            <span class="text-[10px] text-slate-500" id="uwCompBenchmarkNote">Median of local sold vacant lots (&le; 0.50 ac)</span>
           </div>
 
           <div class="grid grid-cols-3 gap-2">
             <div>
-              <label class="block text-[10px] font-semibold text-slate-400 mb-1">Build $/SqFt:</label>
-              <input type="number" id="uwBuildCostPsf" value="165" oninput="calculateLotResidualLive()" class="w-full bg-[#0b1220] border border-slate-700/80 rounded-xl p-2 text-xs text-white font-mono focus:outline-none focus:border-emerald-500">
+              <label class="block text-[10px] font-semibold text-slate-400 mb-1">Max Payable %:</label>
+              <input type="number" id="uwMaxPayablePct" value="75" oninput="calculateLotResidualLive()" class="w-full bg-[#0b1220] border border-slate-700/80 rounded-xl p-2 text-xs text-white font-mono focus:outline-none focus:border-emerald-500">
             </div>
             <div>
-              <label class="block text-[10px] font-semibold text-slate-400 mb-1">Builder Profit %:</label>
-              <input type="number" step="0.01" id="uwProfitPct" value="0.18" oninput="calculateLotResidualLive()" class="w-full bg-[#0b1220] border border-slate-700/80 rounded-xl p-2 text-xs text-white font-mono focus:outline-none focus:border-emerald-500">
+              <label class="block text-[10px] font-semibold text-slate-400 mb-1">Offer % Comp:</label>
+              <input type="number" id="uwOfferCompPct" value="65" oninput="calculateLotResidualLive()" class="w-full bg-[#0b1220] border border-slate-700/80 rounded-xl p-2 text-xs text-white font-mono focus:outline-none focus:border-emerald-500">
             </div>
             <div>
-              <label class="block text-[10px] font-semibold text-slate-400 mb-1">Fees / Closing %:</label>
-              <input type="number" step="0.01" id="uwFeesPct" value="0.04" oninput="calculateLotResidualLive()" class="w-full bg-[#0b1220] border border-slate-700/80 rounded-xl p-2 text-xs text-white font-mono focus:outline-none focus:border-emerald-500">
+              <label class="block text-[10px] font-semibold text-slate-400 mb-1">List Cap %:</label>
+              <input type="number" id="uwListCapPct" value="60" oninput="calculateLotResidualLive()" class="w-full bg-[#0b1220] border border-slate-700/80 rounded-xl p-2 text-xs text-white font-mono focus:outline-none focus:border-emerald-500">
             </div>
           </div>
         </div>
@@ -2326,19 +2695,19 @@
         </div>
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center pt-2">
           <div class="bg-slate-900 p-2 rounded-lg border border-slate-800">
-            <div class="text-[10px] text-slate-400 font-sans">Total Build Cost</div>
-            <div class="text-xs font-bold text-white mt-0.5" id="calcTotalBuildCost">$0</div>
+            <div class="text-[10px] text-slate-400 font-sans">60% List Cap</div>
+            <div class="text-xs font-bold text-white mt-0.5" id="calcListCapOffer">$0</div>
           </div>
           <div class="bg-slate-900 p-2 rounded-lg border border-slate-800">
-            <div class="text-[10px] text-slate-400 font-sans">Builder Margin</div>
-            <div class="text-xs font-bold text-amber-300 mt-0.5" id="calcBuilderMargin">$0</div>
+            <div class="text-[10px] text-slate-400 font-sans">65% Comp Value</div>
+            <div class="text-xs font-bold text-amber-300 mt-0.5" id="calcCompOffer">$0</div>
           </div>
-          <div class="bg-slate-900 p-2 rounded-lg border border-slate-800">
-            <div class="text-[10px] text-slate-400 font-sans">Fees &amp; Carry</div>
-            <div class="text-xs font-bold text-slate-300 mt-0.5" id="calcFees">$0</div>
+          <div class="bg-slate-900 p-2 rounded-lg border border-cyan-500/30">
+            <div class="text-[10px] text-cyan-300 font-sans font-bold">Opening Offer</div>
+            <div class="text-sm font-bold text-cyan-200 mt-0.5" id="calcOpeningOffer">$0</div>
           </div>
           <div class="bg-slate-900 p-2 rounded-lg border border-emerald-500/30">
-            <div class="text-[10px] text-emerald-400 font-sans font-bold">Max Allowable Land</div>
+            <div class="text-[10px] text-emerald-400 font-sans font-bold">Max Payable (75%)</div>
             <div class="text-sm font-bold text-emerald-300 mt-0.5" id="calcMaxPayable">$0</div>
           </div>
         </div>
@@ -2636,6 +3005,8 @@
     </div>
   </div>
 
-  <script src="/app.js?v=20261003_1325"></script>
+  <script src="/app.js?v=20261217_1445"></script>
+  <script src="/fixer-call-hud.js?v=20261029-agent-scenario-3"></script>
+  <script src="/land-call-hud.js?v=20261029-1"></script>
 </body>
 </html>

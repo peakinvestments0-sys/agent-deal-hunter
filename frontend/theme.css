@@ -1,0 +1,321 @@
+/* =========================================================================
+   AGD EXECUTIVE THEME — Obsidian, Brushed Silver & Midnight Navy
+   Replaces high-saturation retro neon accents with a cohesive institutional
+   silver-on-black + deep steel-blue palette while keeping all functionality.
+   ========================================================================= */
+
+:root {
+  --agd-canvas: #07090e;
+  --agd-canvas-glow: radial-gradient(ellipse 85% 45% at 50% -10%, rgba(23, 47, 84, 0.42), transparent 72%);
+  --agd-surface: #0e121b;
+  --agd-surface-2: #121723;
+  --agd-surface-inset: #0a0d14;
+  --agd-navy: #162944;
+  --agd-navy-hover: #1e375a;
+  --agd-navy-deep: #0f1d32;
+  --agd-silver-border: rgba(203, 213, 225, 0.13);
+  --agd-silver-border-strong: rgba(203, 213, 225, 0.24);
+  --agd-silver-rim: rgba(148, 180, 220, 0.34);
+  --agd-text-primary: #f1f5f9;
+  --agd-text-silver: #cbd5e1;
+  --agd-text-muted: #8b9bb4;
+  --agd-accent-blue: #7aa7e0;
+  --agd-accent-blue-bright: #9ec5f8;
+  --agd-cash-green: #34d399;
+  --agd-danger-bg: rgba(136, 19, 55, 0.18);
+  --agd-danger-border: rgba(244, 63, 94, 0.28);
+  --agd-danger-text: #fda4af;
+}
+
+/* Base Canvas */
+body {
+  background-color: var(--agd-canvas) !important;
+  background-image: var(--agd-canvas-glow);
+  background-attachment: fixed;
+  color: var(--agd-text-primary) !important;
+}
+
+/* Scrollbar */
+::-webkit-scrollbar-track { background: #07090e; }
+::-webkit-scrollbar-thumb { background: #263142; border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: #3b4b63; }
+
+/* Header & Brand Bar */
+header {
+  background: rgba(8, 11, 17, 0.92) !important;
+  border-bottom: 1px solid var(--agd-silver-border) !important;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.03), 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+/* Unify all top-bar tool buttons into sleek obsidian-silver pills */
+header button,
+header label {
+  background: var(--agd-surface-2) !important;
+  background-image: none !important;
+  border: 1px solid var(--agd-silver-border) !important;
+  color: var(--agd-text-silver) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04) !important;
+}
+header button:hover,
+header label:hover {
+  background: var(--agd-navy-deep) !important;
+  border-color: var(--agd-silver-rim) !important;
+  color: #ffffff !important;
+}
+header select {
+  background: var(--agd-surface-inset) !important;
+  border: 1px solid var(--agd-silver-border) !important;
+  color: var(--agd-text-primary) !important;
+}
+header select:focus {
+  border-color: var(--agd-accent-blue) !important;
+}
+
+/* Header micro-badges */
+#headerBotModeBadge,
+#headerPandadocMode {
+  background: rgba(30, 58, 95, 0.45) !important;
+  border: 1px solid var(--agd-silver-rim) !important;
+  color: var(--agd-accent-blue-bright) !important;
+}
+#headerUnreadBadge {
+  background: var(--agd-navy-hover) !important;
+  color: #ffffff !important;
+}
+
+/* AGD Brand Crest */
+.agd-brand-crest {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: linear-gradient(145deg, #162944 0%, #0b121e 65%, #070a10 100%);
+  border: 1px solid rgba(203, 213, 225, 0.30);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 4px 12px rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.agd-brand-wordmark {
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  line-height: 1.05;
+  background: linear-gradient(180deg, #ffffff 0%, #cbd5e1 65%, #94a3b8 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.agd-brand-sub {
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #7c8ea8;
+  line-height: 1.2;
+}
+
+/* Main Cards, Panels & Surfaces */
+main .bg-slate-900\/80,
+main .bg-slate-900\/90,
+main .bg-slate-900\/70,
+main .bg-slate-900\/60,
+main .bg-slate-900,
+main .bg-\[\#0f172a\],
+main .bg-\[\#111827\] {
+  background-color: var(--agd-surface) !important;
+  background-image: none !important;
+  border-color: var(--agd-silver-border) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03), 0 6px 20px rgba(0, 0, 0, 0.32);
+}
+
+main .bg-slate-950,
+main .bg-slate-950\/80,
+main .bg-slate-950\/60,
+main .bg-\[\#0b1120\],
+main .bg-\[\#0b1220\] {
+  background-color: var(--agd-surface-inset) !important;
+  border-color: var(--agd-silver-border) !important;
+}
+
+/* Tone down loud neon tinted card banners (Auto-Drip, Metrics, Calculator) */
+main [class*="from-amber-"],
+main [class*="from-emerald-"],
+main [class*="from-indigo-"],
+main [class*="from-purple-"],
+main [class*="from-violet-"],
+main [class*="from-cyan-"] {
+  background-image: linear-gradient(135deg, rgba(18, 28, 45, 0.92), rgba(11, 16, 25, 0.96)) !important;
+  border-color: var(--agd-silver-border) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04) !important;
+}
+
+/* Strip glowing shadows across main content */
+main [class*="shadow-amber-"],
+main [class*="shadow-emerald-"],
+main [class*="shadow-indigo-"],
+main [class*="shadow-violet-"],
+main [class*="shadow-purple-"],
+main [class*="shadow-cyan-"] {
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35) !important;
+}
+
+/* Desk Switcher Tabs — Active = Midnight Navy + Silver Rim */
+#btnDeskLauren.bg-amber-600,
+#btnDeskLana.bg-emerald-600,
+#btnDeskBrooke.bg-indigo-600 {
+  background: linear-gradient(135deg, #182f4e 0%, #102038 100%) !important;
+  border: 1px solid rgba(158, 197, 248, 0.38) !important;
+  color: #f8fafc !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 4px 14px rgba(0, 0, 0, 0.4) !important;
+}
+#btnDeskLauren:not(.bg-amber-600),
+#btnDeskLana:not(.bg-emerald-600) {
+  color: #8b9bb4 !important;
+  border: 1px solid transparent !important;
+}
+#btnDeskLauren:not(.bg-amber-600):hover,
+#btnDeskLana:not(.bg-emerald-600):hover {
+  color: #e2e8f0 !important;
+  background: rgba(255, 255, 255, 0.03) !important;
+}
+
+/* Active Persona Pill */
+#activePersonaBadge {
+  background: var(--agd-surface-inset) !important;
+  border: 1px solid var(--agd-silver-border) !important;
+  color: var(--agd-text-silver) !important;
+}
+
+/* Primary Solid Action Buttons -> Midnight Navy Steel */
+main button[class*="bg-amber-600"],
+main button[class*="bg-amber-500"],
+main button[class*="bg-emerald-600"],
+main button[class*="bg-indigo-600"],
+main button[class*="bg-violet-600"],
+main button[class*="bg-purple-600"],
+main button[class*="bg-cyan-600"] {
+  background: linear-gradient(180deg, #1d3659 0%, #142742 100%) !important;
+  border: 1px solid rgba(158, 197, 248, 0.34) !important;
+  color: #f8fafc !important;
+}
+main button[class*="bg-amber-600"]:hover,
+main button[class*="bg-amber-500"]:hover,
+main button[class*="bg-emerald-600"]:hover,
+main button[class*="bg-indigo-600"]:hover,
+main button[class*="bg-violet-600"]:hover,
+main button[class*="bg-purple-600"]:hover,
+main button[class*="bg-cyan-600"]:hover {
+  background: linear-gradient(180deg, #24436e 0%, #1a3254 100%) !important;
+  border-color: rgba(158, 197, 248, 0.52) !important;
+  color: #ffffff !important;
+}
+
+/* Secondary Tinted Buttons -> Obsidian Charcoal + Brushed Silver Border */
+main button[class*="bg-purple-500/"],
+main button[class*="bg-violet-500/"],
+main button[class*="bg-cyan-500/"],
+main button[class*="bg-indigo-500/"],
+main button[class*="bg-amber-500/"],
+main button[class*="bg-emerald-500/"],
+main button[class*="bg-blue-500/"] {
+  background: var(--agd-surface-2) !important;
+  border: 1px solid var(--agd-silver-border-strong) !important;
+  color: var(--agd-text-silver) !important;
+}
+main button[class*="bg-purple-500/"]:hover,
+main button[class*="bg-violet-500/"]:hover,
+main button[class*="bg-cyan-500/"]:hover,
+main button[class*="bg-indigo-500/"]:hover,
+main button[class*="bg-amber-500/"]:hover,
+main button[class*="bg-emerald-500/"]:hover,
+main button[class*="bg-blue-500/"]:hover {
+  background: var(--agd-navy-deep) !important;
+  border-color: var(--agd-silver-rim) !important;
+  color: #ffffff !important;
+}
+
+/* Destructive Buttons -> Muted Crimson */
+main button[class*="bg-rose-"],
+main button[class*="bg-red-"] {
+  background: var(--agd-danger-bg) !important;
+  border: 1px solid var(--agd-danger-border) !important;
+  color: var(--agd-danger-text) !important;
+}
+main button[class*="bg-rose-"]:hover,
+main button[class*="bg-red-"]:hover {
+  background: rgba(159, 18, 57, 0.30) !important;
+  border-color: rgba(251, 113, 133, 0.45) !important;
+  color: #ffe4e6 !important;
+}
+
+/* Soften Loud Colored Borders & Text Labels */
+main [class*="border-amber-"],
+main [class*="border-purple-"],
+main [class*="border-violet-"],
+main [class*="border-indigo-"],
+main [class*="border-cyan-"],
+main [class*="border-emerald-"] {
+  border-color: var(--agd-silver-border) !important;
+}
+
+/* Accent Typography Hierarchy: Silver/Blue for labels, Muted Emerald for Cash Offers */
+main .text-amber-400,
+main .text-amber-300,
+main .text-amber-200,
+main .text-purple-400,
+main .text-purple-300,
+main .text-violet-400,
+main .text-violet-300,
+main .text-indigo-400,
+main .text-indigo-300 {
+  color: var(--agd-text-silver) !important;
+}
+main .text-cyan-400,
+main .text-cyan-300,
+main .text-sky-400,
+main .text-blue-400 {
+  color: var(--agd-accent-blue) !important;
+}
+main .text-emerald-400,
+main .text-emerald-300 {
+  color: var(--agd-cash-green) !important;
+}
+
+/* Status Badges & Chips */
+main span[class*="bg-purple-500/"],
+main span[class*="bg-amber-500/"],
+main span[class*="bg-indigo-500/"],
+main span[class*="bg-cyan-500/"],
+main span[class*="bg-emerald-500/"] {
+  background: rgba(22, 41, 68, 0.55) !important;
+  border-color: rgba(148, 180, 220, 0.24) !important;
+  color: var(--agd-text-silver) !important;
+}
+
+/* Inputs, Selects & Textareas */
+main input,
+main select,
+main textarea,
+[id$="Modal"] input,
+[id$="Modal"] select,
+[id$="Modal"] textarea {
+  background-color: var(--agd-surface-inset) !important;
+  border-color: var(--agd-silver-border) !important;
+  color: var(--agd-text-primary) !important;
+}
+main input:focus,
+main select:focus,
+main textarea:focus,
+[id$="Modal"] input:focus,
+[id$="Modal"] select:focus,
+[id$="Modal"] textarea:focus {
+  border-color: var(--agd-accent-blue) !important;
+  box-shadow: 0 0 0 1px rgba(122, 167, 224, 0.28) !important;
+}
+
+/* Modals -> Obsidian Glass + Silver Hairline */
+[id$="Modal"] > div {
+  background-color: #0c1018 !important;
+  border-color: var(--agd-silver-border-strong) !important;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72) !important;
+}

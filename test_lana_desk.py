@@ -209,9 +209,10 @@ def run_lana_tests():
     # 1. Direct Cash Offer Opener
     opener = lana_engine.generate_opener_sms(test_lot_context)
     assert_test("Opener addresses listing agent Carlos", "Carlos" in opener, opener)
-    assert_test("Opener references Michigan Ave", "Michigan Ave" in opener, opener)
+    assert_test("Opener references Michigan", "Michigan" in opener, opener)
     assert_test("Opener presents cash offer ($72,000)", "$72,000" in opener, opener)
     assert_test("Opener confirms 21-day close", "21-day" in opener or "21 day" in opener, opener)
+    assert_test("Opener strictly has zero hyphens", "-" not in opener and "–" not in opener and "—" not in opener, opener)
     assert_test("Opener offers contract sent over", "contract" in opener.lower(), opener)
     assert_test("Opener has NO 'Reply STOP' compliance text", "Reply STOP" not in opener, opener)
     assert_test("Opener strips em-dashes for SMS", "—" not in opener, opener)
@@ -220,7 +221,8 @@ def run_lana_tests():
     loi_sms = lana_engine.generate_loi_sms(test_lot_context)
     assert_test("LOI SMS text contains purchase price", "$72,000" in loi_sms, loi_sms)
     assert_test("LOI SMS text contains 21-day close", "21" in loi_sms, loi_sms)
-    assert_test("LOI SMS text contains feasibility terms", "Feasibility" in loi_sms, loi_sms)
+    assert_test("LOI SMS text contains 14 day inspection and $2,500 EMD terms", "14 day inspection" in loi_sms.lower() and "$2,500 emd" in loi_sms.lower(), loi_sms)
+    assert_test("LOI SMS text uses 'offer' instead of 'LOI'", "loi" not in loi_sms.lower(), loi_sms)
 
     # 3. Agent Asks for Written LOI -> Channel Choice
     send_loi_reply = lana_engine.evaluate_inbound("Send over the contract so I can review with seller.", test_lot_context)
@@ -261,9 +263,10 @@ def run_lana_tests():
     if friday_seq:
         friday_sms = friday_seq[0]["friday_sms"]
         assert_test("Friday text addresses agent Carlos", "Carlos" in friday_sms, friday_sms)
-        assert_test("Friday text asks if Michigan Ave still available", "Michigan Ave" in friday_sms, friday_sms)
-        assert_test("Friday text asks to reconsider offer of $72,000", "reconsider" in friday_sms.lower() and "$72,000" in friday_sms, friday_sms)
+        assert_test("Friday text asks if Michigan still available", "Michigan" in friday_sms, friday_sms)
+        assert_test("Friday text asks to take another look at $72,000", "take another look" in friday_sms.lower() and "$72,000" in friday_sms, friday_sms)
         assert_test("Friday text has NO 'Reply STOP' compliance text", "Reply STOP" not in friday_sms, friday_sms)
+        assert_test("Friday text strictly has zero hyphens", "-" not in friday_sms, friday_sms)
 
     # Multi-Lot Agent Consolidation
     second_lot = {
@@ -282,12 +285,13 @@ def run_lana_tests():
     assert_test("Consolidation bundles 2 lots", consolidation["lot_count"] == 2, str(consolidation["lot_count"]))
     assert_test("Consolidation calculates combined offer ($138,000)", consolidation["total_offer"] == 138000, str(consolidation["total_offer"]))
     assert_test("Consolidation confirms 21-day close", "21-day" in consolidation["sms_text"] or "21 day" in consolidation["sms_text"], consolidation["sms_text"])
+    assert_test("Consolidation strictly has zero hyphens", "-" not in consolidation["sms_text"], consolidation["sms_text"])
 
     print("\n================== 6. HYPHEN & EM-DASH SANITIZATION TEST ==================")
     raw_sample = "Reviewed numbers — I'll be at $72,000 cash with a 21-day close."
     sanitized = strip_hyphens_for_sms(raw_sample)
     assert_test("Em-dash (—) stripped from text", "—" not in sanitized, sanitized)
-    assert_test("Plain hyphen preserved in '21-day'", "21-day" in sanitized, sanitized)
+    assert_test("Strictly zero hyphens in '21 day'", "21 day" in sanitized and "-" not in sanitized, sanitized)
 
     print("\n================== 7. GOLDEN TRAINING & BYPASS TEST ==================")
     lana_scenarios = [s for s in STANDARD_TRAINING_SCENARIOS if s.get("agent_desk") == "LANA"]
@@ -299,7 +303,7 @@ def run_lana_tests():
         assert_test(f"Scenario '{sc.get('node')}' has NO 'offer stands'", "offer stands" not in sc.get("default_suggestion", "").lower(), sc.get("node"))
 
     # Test deterministic bypass of Gemini polisher
-    sample_hook = "Hi Carlos, my name is Lana. I'm interested in your listing on Michigan Ave. I reviewed the numbers I'll be at $72,000 cash with a 21-day close. If this is something your client is interested in, let me know and I can get a contract sent over."
+    sample_hook = "Hi Carlos, this is Lana. I'm interested in your listing on Michigan and I've run the numbers. I can be at $72,000 cash with a 21 day close, and if your client's interested I'll get a contract over."
     polished = polish_reply_with_gemini(
         node="LANA_OPENING_HOOK",
         template_reply=sample_hook,

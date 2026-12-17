@@ -45,57 +45,77 @@ def calculate_buy_box(listing_price: float, estimated_value: float, sqft: int = 
         "margin_15": margin_15
     }
 
-def generate_setup_call_hud(agent_name: str, property_address: str, asking_price: float, 
-                            buy_box: Dict[str, Any], condition_notes: str = "", 
-                            occupancy: str = "Vacant", timeline: str = "ASAP") -> Dict[str, Any]:
-    """
-    Builds the dynamic 5-step Setup Call Negotiation HUD script
-    tailored to the specific property, numbers, and agent relationship.
-    """
-    first_name = agent_name.split()[0] if agent_name else "there"
-    arv_formatted = f"${buy_box['arv']:,.0f}"
-    ask_formatted = f"${asking_price:,.0f}" if asking_price > 0 else "their asking price"
-    low_formatted = f"${buy_box['target_low']:,.0f}"
-    high_formatted = f"${buy_box['target_high']:,.0f}"
-    rehab_formatted = f"${buy_box['est_rehab']:,.0f}"
-    margin_formatted = f"${buy_box['margin_15']:,.0f}"
+def generate_setup_call_hud(agent_name: str, property_address: str, asking_price: float,
+                            buy_box: Dict[str, Any], condition_notes: str = "",
+                            occupancy: str = "Vacant", timeline: str = "ASAP",
+                            has_financial_inputs: bool = True) -> Dict[str, Any]:
+    """Short, optional prompts for an MLS introduction and a future agent connection.
 
+    Retain the existing calculator and API shape; no agent estimate feeds underwriting.
+    """
+    import math
+
+    first_name = agent_name.strip().split()[0] if agent_name and agent_name.strip() else "there"
+    street = property_address.split(",")[0].strip() if property_address else "[Street Name]"
+    offer = buy_box.get("formula_mao")
+    valid_offer = has_financial_inputs and isinstance(offer, (int, float)) and math.isfinite(offer) and offer > 0
+    offer_script = (
+        "Well, looking at what it needs, I'd probably have to be somewhere around "
+        "{offer}. Is that even something worth talking about?"
+    )
+    transition = (
+        "Yeah, I think we're probably going to be too far apart on that one. Let me ask you something. "
+        "Do you ever come across properties that need work before they hit the market?"
+    )
     steps = [
         {
-            "step_num": 1,
-            "title": "Acknowledge & Rapport",
-            "objective": "Confirm receipt without arguing price",
-            "script": f"Hey {first_name}, thanks for sending over {property_address}. I see your seller is hoping for around {ask_formatted}."
+            "step_num": 1, "title": "Connect",
+            "script": f"Hey {first_name}, this is John. I'm an investor here in Orlando. I was looking at your listing over on {street} and wanted to ask you a couple things about it.",
+            "question": "What's the story on that property?",
         },
         {
-            "step_num": 2,
-            "title": "Anchor the ARV (Make Them Say It)",
-            "objective": "Get the agent's professional opinion on top market value",
-            "script": f"Given the condition ({condition_notes or 'original state'}), what do you think it realistically fetches on the MLS once fully remodeled?"
+            "step_num": 2, "title": "Property & Seller",
+            "question": "What can you tell me about the property that I wouldn't find online?",
+            "prompt_groups": [
+                {"title": "Property condition", "questions": [
+                    "What kind of work does it need?", "How old are the roof and AC?",
+                    "Has the plumbing or electrical been updated?", "Anything major I should know about?",
+                ]},
+                {"title": "Seller situation", "questions": [
+                    "Is anybody living there now?", "What's got them looking to sell?",
+                    "Are they trying to sell pretty quickly, or are they in no hurry?",
+                    "Have they had any offers yet?", "What happened with those offers?",
+                ]},
+            ],
         },
         {
-            "step_num": 3,
-            "title": "The Transparent Math Bridge",
-            "objective": "Frame your offer around math, not an insult",
-            "script": f"Got it. Here is how our fund runs our numbers: We buy 100% as-is for cash, but we have to budget roughly {rehab_formatted} for the renovation plus a 15% investor margin (~{margin_formatted}) for our capital partners. That's why we couldn't be at {ask_formatted}."
+            "step_num": 3, "title": "Numbers",
+            "question": "You're familiar with that area. What do you think that house would sell for completely fixed up?",
+            "follow_ups": ["And what do you think it would take to get it there?", "How flexible do you think the seller is on the asking price?"],
         },
+        {"step_num": 4, "title": "Is There a Deal?"},
         {
-            "step_num": 4,
-            "title": "The Wiggle-Room Probe",
-            "objective": "Test for flexibility before drafting contracts",
-            "script": f"Since the property is {occupancy.lower()} and they want a clean {timeline.lower()} exit, is there some flexibility on that number if we deliver a guaranteed 10 to 14-day cash close with zero inspection headaches?"
+            "step_num": 5, "title": "Agent Connection",
+            "question": "Do you ever come across properties that need work before they hit the market?",
+            "yes": [
+                "That's really what I'm looking for. Houses that need some work where the seller just wants to sell as-is.",
+                "How often do you run into something like that?",
+                "If you come across something like that, I'd definitely be interested in taking a look.",
+            ],
+            "representation": "And if you bring me something that works, I'm happy to talk about having you represent me on the purchase.",
+            "no": "Gotcha. Well, if you do run across anything like that down the road, I'd love to take a look.",
+            "closing": "Mind if I check in with you from time to time?",
         },
-        {
-            "step_num": 5,
-            "title": "Commission Protection Hook",
-            "objective": "Motivate the agent to advocate for your offer",
-            "script": f"And remember {first_name}, we're more than happy to have you represent us on the buy side so you can retain both sides of the commission on this transaction."
-        }
     ]
-
     return {
-        "agent_name": agent_name,
-        "property_address": property_address,
-        "target_range": f"{low_formatted} – {high_formatted}",
-        "steps": steps
+        "agent_name": agent_name, "property_address": property_address,
+        "target_range": f"${buy_box['target_low']:,.0f} - ${buy_box['target_high']:,.0f}",
+        "steps": steps, "offer_amount": offer if valid_offer else None,
+        "offer_script_template": offer_script, "transition": transition,
+        "offer_responses": [
+            {"label": "That's too low.", "script": "Yeah, I figured we might be pretty far apart. Where do you think we'd need to be to have a shot?"},
+            {"label": "How did you get that number?", "script": "I'm using 70% of the fixed-up value, less repairs, to leave room for closing costs, commissions, and profit."},
+            {"label": "Seller might consider it.", "script": "Alright, let me put the offer together and send it over."},
+            {"label": "Seller won't consider it.", "script": "Yeah, I understand. Sounds like we're probably too far apart on that one."},
+        ],
     }

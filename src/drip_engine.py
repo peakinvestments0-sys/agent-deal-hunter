@@ -19,7 +19,7 @@ from datetime import datetime
 from typing import Dict, Any, List, Optional
 
 from src.storage import data_manager, load_json, save_json
-from src.sms_gateway import send_sms
+from src.sms_gateway import send_sms, clean_address_for_sms, strip_hyphens_for_sms
 from src.lauren_engine import lauren_engine, load_fixers, save_fixers, sanitize_sms_no_hyphens, resolve_spin
 from src.lana_engine import lana_engine, load_lots, save_lots
 from src.bot_engine import load_bot_settings
@@ -29,9 +29,9 @@ DATA_DIR = os.path.join(BASE_DIR, "data")
 DRIP_LOG_FILE = os.path.join(DATA_DIR, "drip_queue_log.json")
 
 BROOKE_DRIP_TEMPLATES = [
-    "{Hey|Hi} {Agent_FirstName}, Brooke here. We buy 2 to 3 fixer projects a month in {City}. Got anything beat up that will not qualify for traditional retail buyers?",
-    "{Hey|Hi} {Agent_FirstName}, quick question. What is the roughest property you have seen lately that never made it to MLS? Looking for our next flip in {City}.",
-    "{Hi|Hey} {Agent_FirstName}, saw your listing on {Listing_Address}. Do you have any off market fixers coming down the pipeline before they hit the MLS?"
+    "{Hey|Hi} {Agent_FirstName}, can you help me buy a house in {City}?",
+    "{Hey|Hi} {Agent_FirstName}, can you help me buy a house?",
+    "{Hey|Hi} {Agent_FirstName}, are you taking on any new buyers in {City} right now?"
 ]
 
 
@@ -99,10 +99,18 @@ class DripQueueManager:
                 phone = a.get("phone", "").strip()
                 stage = a.get("pipeline_stage", "New")
                 is_dead = a.get("is_dead") or stage == "DEAD" or "opt" in stage.lower()
-                is_contacted = a.get("first_touch_sent") or stage not in ["New", "Uncontacted", "Pending Outreach", ""]
+                is_contacted = a.get("first_touch_sent") or stage not in ["New", "Uncontacted", "Pending Outreach", "New Ingest", ""]
                 
                 if county and county != "ALL":
-                    if a.get("county", "").upper() != county.upper():
+                    a_county = (a.get("county") or "").upper()
+                    a_addr = (a.get("primary_address") or a.get("primary_listing_address") or a.get("address") or "").upper()
+                    a_city = (a.get("primary_city") or a.get("city") or "").upper()
+                    if county.upper() == "ORANGE":
+                        # In Orange County, match Orange county, Orlando/Orange cities, or non-Brevard/Volusia/Seminole/Lake
+                        is_match = ("ORANGE" in a_county or "ORLANDO" in a_city or "APOPKA" in a_city or "WINTER PARK" in a_city or "OCOEE" in a_city or "ORLANDO" in a_addr or a_county not in ["BREVARD", "VOLUSIA", "SEMINOLE", "LAKE"])
+                    else:
+                        is_match = (county.upper() in a_county or county.upper() in a_city or county.upper() in a_addr)
+                    if not is_match:
                         continue
 
                 if phone and not is_dead and not is_contacted:
@@ -111,9 +119,9 @@ class DripQueueManager:
                         "id": a.get("agent_id"),
                         "name": a.get("full_name") or a.get("agent_name") or "Agent",
                         "phone": phone,
-                        "city": a.get("city") or "Florida",
+                        "city": a.get("primary_city") or a.get("city") or "Florida",
                         "county": a.get("county") or "Florida",
-                        "address": a.get("primary_listing_address") or a.get("address") or "your active listing",
+                        "address": a.get("primary_address") or a.get("primary_listing_address") or a.get("address") or "your listing",
                         "agent_record": a
                     })
 
@@ -263,7 +271,7 @@ class DripQueueManager:
             if self._is_quiet_hours():
                 prev_status = self.status
                 self.status = "QUIET_HOURS"
-                time.sleep(30)
+                self._stop_event.wait(30)
                 continue
             else:
                 if self.status == "QUIET_HOURS":
@@ -278,7 +286,7 @@ class DripQueueManager:
             name = item.get("name", "there")
             first_name = name.split()[0]
             city = item.get("city", "Florida")
-            address = item.get("address", "your listing")
+            address = clean_address_for_sms(item.get("address", "your listing"))
 
             msg_to_send = ""
 
@@ -292,12 +300,13 @@ class DripQueueManager:
                     res = send_sms(phone=phone, message=msg_to_send, agent_id=target_id, metadata={"drip": True, "desk": "BROOKE"})
                     
                     # Update Agent in Storage
-                    agent = data_manager.find_agent_by_id(target_id)
-                    if agent:
-                        agent["pipeline_stage"] = "Contacted"
-                        agent["first_touch_sent"] = True
-                        agent["last_interaction"] = time.strftime("%Y-%m-%d %H:%M:%S")
-                        data_manager.save_agent(agent)
+                    data_manager.update_agent_state(target_id, {
+                        "pipeline_stage": "Contacted",
+                        "first_touch_sent": True,
+                        "last_interaction": time.strftime("%Y-%m-%d %H:%M:%S"),
+                        "last_contact_date": time.strftime("%Y-%m-%d %H:%M:%S"),
+                        "last_contact_channel": "SMS"
+                    })
 
                     self.sent_count += 1
                     self.last_sent_message = f"[Brooke ➔ {name}] {msg_to_send}"

@@ -1,0 +1,35 @@
+{
+  "enabled": true,
+  "frequency": "once",
+  "run_times": [
+    "18:04",
+    "13:30"
+  ],
+  "rotation_mode": "next_city",
+  "spacing_minutes": 5,
+  "next_index": 0,
+  "buy_box": {
+    "max_price": 500000,
+    "min_dom": 0,
+    "max_dom": 365,
+    "allowed_rehab_levels": [
+      "cosmetic",
+      "medium",
+      "heavy"
+    ],
+    "min_confidence": 60
+  },
+  "searches": [
+    {
+      "id": "srch_1797289321_hillsborough_county",
+      "label": "Hillsborough County",
+      "city": "Hillsborough County",
+      "url": "https://www.redfin.com/county/464/FL/Hillsborough-County/filter/property-type=house,max-price=250k,min-beds=3,max-beds=3,min-baths=2,min-sqft=1.2k-sqft,max-sqft=1.8k-sqft,include=forsale,is-fixer,viewport=28.17357706231984:27.64480198114429:-82.05383144294059:-82.65138850852689",
+      "enabled": true,
+      "created_at": "2026-12-14 18:02:01",
+      "last_run_at": "2026-12-14 18:04:25",
+      "last_count": 0
+    }
+  ],
+  "max_listings_per_run": 3
+}

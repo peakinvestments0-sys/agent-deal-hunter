@@ -4,16 +4,12 @@ Acquisitions Underwriter for 407 Flips
 
 Core Capabilities:
 1. "Don't Look Stupid" Listing Awareness (analyzes public remarks before texting)
-2. Socratic Trojan Horse Interrogation (asks for repair scope, cost, and back-end ARV)
-3. Asymmetric ARV Arbitrage:
-   - If Agent ARV < Redfin Estimate: Lock it in immediately! (Maximizes discount/profit)
-   - If Agent ARV > Redfin Estimate: Anchor them down with real comps.
-4. Exact MAO Formula (Nate Barger / DealsWithNate Framework):
-   ARV - Rehab (Sqft + High Ticket) - 9% Fees (Carry, Closing, Commission) - 15-18% Margin - Wholesale Fee = Offer
-5. "Standing LOI / In Case Circumstances Change" Paper Trail:
-   Unless agent is a hard 'NO WAY', sends formal written terms via email/SMS.
-6. 30-Day Recurring Check-in Cadence.
-7. Smooth Handoff to Johnathan to close.
+2. Socratic Trojan Horse Interrogation (scope confirm, soft comps/ARV ask, pencil-it-out + email confirm)
+3. Exact 407-Flips Calculator MAO Formula:
+   Dispo Price (MAO) = ARV - Rehab (Sqft * $/sqft + High Ticket) - 9% Fees (2% Close, 2% Carry, 5% Comm) - 15% Flipper Profit
+   Offer Price = Dispo Price - Wholesale Fee
+4. Short-k SMS formatting with street address only (no city/ZIP, no em-dashes, no ellipses, no dollar signs)
+5. 30-Day Recurring Check-in Cadence & Global Opt-Out Suppression
 """
 
 import os
@@ -21,7 +17,7 @@ import re
 import json
 import time
 import random
-import requests
+from datetime import datetime, timedelta
 from typing import Dict, Any, Optional, List, Tuple
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -29,32 +25,96 @@ DATA_DIR = os.path.join(BASE_DIR, "data")
 FIXERS_DATA_FILE = os.path.join(DATA_DIR, "on_market_fixers.json")
 BOT_SETTINGS_FILE = os.path.join(DATA_DIR, "bot_settings.json")
 
-# Retail condition target terms to mix up SMS phrasing (zero hyphens)
+# Retail condition target terms (zero hyphens)
 RETAIL_CONDITION_TARGETS = [
     "market ready",
-    "top of the market",
     "fully renovated",
     "top dollar",
     "the finish line",
-    "turnkey"
+    "turnkey",
 ]
 
-def sanitize_sms_no_hyphens(text: str) -> str:
-    """
-    Strict zero hyphens rule for SMS.
-    Replaces any hyphen between words with a space and removes dashes.
-    """
-    if not text:
-        return ""
-    text = re.sub(r'(\w)-(\w)', r'\1 \2', text)
-    text = re.sub(r'\s*[-–—]\s*', ' ', text)
-    text = re.sub(r' +', ' ', text)
-    return text.strip()
+# Disclosed listing item patterns for "Don't Look Stupid" Hook filtering
+DISCLOSED_ITEM_PATTERNS = {
+    "roof": re.compile(r"\b(?:roof(?:ing|ed)?|shingles?)\b", re.IGNORECASE),
+    "ac": re.compile(
+        r"\b(?:a/?c|hvac|air\s*condition(?:er|ing)|heat\s*pump|central\s*air|mini[- ]?split)\b",
+        re.IGNORECASE,
+    ),
+    "water_heater": re.compile(r"\b(?:water\s*heater|hot\s*water\s*heater|tankless)\b", re.IGNORECASE),
+    "windows": re.compile(r"\b(?:windows?|impact\s*glass)\b", re.IGNORECASE),
+    "plumbing": re.compile(r"\b(?:plumbing|re-?pip(?:e|ed|ing)|cast\s*iron|polybutylene|sewer|drain\s*lines?)\b", re.IGNORECASE),
+    "electrical": re.compile(r"\b(?:electrical|breaker\s*panel|main\s*panel|200[- ]?amp|rewir(?:e|ed|ing)|fuse\s*box)\b", re.IGNORECASE),
+}
+
+
+def extract_disclosed_items(remarks: Optional[str]) -> set:
+    """Return the set of property items already disclosed in the listing remarks."""
+    if not remarks:
+        return set()
+    text = str(remarks)
+    return {
+        item for item, pattern in DISCLOSED_ITEM_PATTERNS.items()
+        if pattern.search(text)
+    }
+
+
+try:
+    from src.sms_gateway import strip_hyphens_for_sms, clean_address_for_sms
+except ImportError:
+    from sms_gateway import strip_hyphens_for_sms, clean_address_for_sms
+
+sanitize_sms_no_hyphens = strip_hyphens_for_sms
+
+
+def format_street_address(addr: Optional[str]) -> str:
+    """Return number + street + suffix only (e.g. '123 Main St'), never city or ZIP."""
+    if not addr or not str(addr).strip():
+        return "your listing"
+    street = str(addr).split(",")[0].strip()
+    # Strip any trailing state + ZIP if someone passed a non-comma full address
+    street = re.sub(r"\s+\b(?:FL|Florida)\b(?:\s+\d{5}(?:-\d{4})?)?\s*$", "", street, flags=re.IGNORECASE).strip()
+    street = re.sub(r"\s+\d{5}(?:-\d{4})?\s*$", "", street).strip()
+    return street or str(addr).strip()
+
+
+def format_short_k(val: Optional[float]) -> str:
+    """Format a dollar number in short SMS k form with no $ or commas (e.g. 210k, 99.6k, 87.5k)."""
+    if val is None:
+        return "0k"
+    try:
+        num = float(val)
+    except (TypeError, ValueError):
+        return "0k"
+    if num <= 0:
+        return "0k"
+    if num < 1000:
+        return str(int(round(num)))
+    k = round(num / 1000.0, 1)
+    text = f"{k:.1f}".rstrip("0").rstrip(".")
+    return f"{text}k"
+
+
+def get_rehab_tier_label(rehab_per_sqft: Optional[float], explicit_tier: Optional[str] = None) -> str:
+    """Map $/sqft into John's Light / Medium / Heavy / Gut tier label for texts and LOI SMS."""
+    try:
+        rate = float(rehab_per_sqft) if rehab_per_sqft is not None else 40.0
+    except (TypeError, ValueError):
+        rate = 40.0
+
+    if rate <= 0:
+        return "Turnkey"
+    if rate < 35:
+        return "Light Rehab"
+    if rate <= 50:
+        return "Medium Rehab"
+    if rate < 90:
+        return "Heavy Rehab"
+    return "Gut Rehab"
+
 
 def resolve_spin(text: str) -> str:
-    """
-    Resolves nested or unnested {option1|option2|option3} spin syntax.
-    """
+    """Resolves nested or unnested {option1|option2|option3} spin syntax."""
     pattern = re.compile(r'\{([^{}]+)\}')
     while True:
         match = pattern.search(text)
@@ -64,19 +124,42 @@ def resolve_spin(text: str) -> str:
         text = text[:match.start()] + random.choice(options) + text[match.end():]
     return sanitize_sms_no_hyphens(text)
 
-# --- Standard Rehab Cost Baselines ($/sqft) ---
+
+# --- Standard Rehab Cost Baselines ($/sqft) — matches 407-Flips-Calculator sheet ---
 REHAB_TIERS = {
     "TURNKEY": 0,
     "LIPSTICK": 25,
     "LG_COSMETIC": 30,
+    "MG_COSMETIC_35": 35,
     "MG_COSMETIC": 35,
+    "MG_COSMETIC_40": 40,
     "HG_COSMETIC": 45,
     "MEDIUM_REHAB": 50,
     "MEDIUM_HIGH": 55,
     "FULL_GUT": 60,
     "FULL_GUT_HIGH": 65,
     "MILLION_DOLLAR": 75,
+    "NEW_BUILD_LOW": 125,
+    "NEW_BUILD_MID": 150,
+    "NEW_BUILD_HIGH": 175,
 }
+
+CALCULATOR_REHAB_TIERS = [
+    {"key": "TURNKEY", "label": "Turn Key", "rate": 0},
+    {"key": "LIPSTICK", "label": "Lipstick", "rate": 25},
+    {"key": "LG_COSMETIC", "label": "L.G. Cosmetics", "rate": 30},
+    {"key": "MG_COSMETIC_35", "label": "M.G. Cosmetics ($35)", "rate": 35},
+    {"key": "MG_COSMETIC_40", "label": "M.G. Cosmetics ($40)", "rate": 40},
+    {"key": "HG_COSMETIC", "label": "H.G. Cosmetics", "rate": 45},
+    {"key": "MEDIUM_REHAB", "label": "Medium Rehab", "rate": 50},
+    {"key": "MEDIUM_HIGH", "label": "Medium High Grade", "rate": 55},
+    {"key": "FULL_GUT", "label": "Full Gut", "rate": 60},
+    {"key": "FULL_GUT_HIGH", "label": "Full Gut High Grade", "rate": 65},
+    {"key": "MILLION_DOLLAR", "label": "Million Dollars Homes", "rate": 75},
+    {"key": "NEW_BUILD_LOW", "label": "New Build ($125)", "rate": 125},
+    {"key": "NEW_BUILD_MID", "label": "New Build ($150)", "rate": 150},
+    {"key": "NEW_BUILD_HIGH", "label": "New Build ($175)", "rate": 175},
+]
 
 # High Ticket Item Defaults ($)
 DEFAULT_HIGH_TICKET = {
@@ -111,7 +194,7 @@ def save_fixers(fixers: List[Dict[str, Any]]):
 def calculate_trojan_horse_mao(
     arv: float,
     sqft: float,
-    rehab_per_sqft: float = 40.0,
+    rehab_per_sqft: float = 35.0,
     high_ticket_total: float = 0.0,
     closing_cost_pct: float = 0.02,
     carrying_cost_pct: float = 0.02,
@@ -120,25 +203,25 @@ def calculate_trojan_horse_mao(
     wholesale_fee: float = 0.0,
 ) -> Dict[str, Any]:
     """
-    Computes Max Allowable Offer (MAO) according to the user's Nate Barger underwriting calculator.
+    Computes Max Allowable Offer (MAO) according to the 407-Flips Calculator sheet.
     Formula:
       Total Rehab = (sqft * rehab_per_sqft) + high_ticket_total
       Total Fees = arv * (closing_cost_pct + carrying_cost_pct + commission_pct) [Typically 9%]
-      Flippers Profit = arv * flipper_profit_pct [Typically 15% - 18%]
-      Dispo/Purchase Target = ARV - Total Rehab - Total Fees - Flippers Profit
-      Offer Price = Dispo Target - wholesale_fee
+      Flippers Profit = arv * flipper_profit_pct [Typically 15%]
+      Dispo Price (MAO) = ARV - Total Rehab - Total Fees - Flippers Profit
+      Offer Price = Dispo Price - wholesale_fee
     """
     if arv <= 0:
         return {"error": "ARV must be greater than zero"}
 
     sqft_rehab = sqft * rehab_per_sqft
     total_rehab = sqft_rehab + high_ticket_total
-    
+
     total_fees_pct = closing_cost_pct + carrying_cost_pct + commission_pct
     total_fees = arv * total_fees_pct
-    
+
     flippers_profit = arv * flipper_profit_pct
-    dispo_target = arv - total_rehab - total_fees - flippers_profit
+    dispo_target = max(0.0, arv - total_rehab - total_fees - flippers_profit)
     offer_price = max(0.0, dispo_target - wholesale_fee)
 
     return {
@@ -162,8 +245,8 @@ def calculate_trojan_horse_mao(
         "discount_from_arv_pct": round((1 - (offer_price / arv)) * 100, 1) if arv > 0 else 0,
         "math_explanation": (
             f"ARV (${arv:,.0f}) - Repairs (${total_rehab:,.0f}) - Fees (${total_fees:,.0f}) "
-            f"- 15% Profit (${flippers_profit:,.0f}) = Target Offer: ${offer_price:,.0f}"
-        )
+            f"- {round(flipper_profit_pct * 100):.0f}% Profit (${flippers_profit:,.0f}) = Target Offer: ${offer_price:,.0f}"
+        ),
     }
 
 
@@ -207,73 +290,6 @@ def infer_florida_county(city: str, address: str = "", zip_code: str = "") -> st
         return "LAKE"
     return "FLORIDA"
 
-
-class LaurenEngine:
-    """
-    On-Market Trojan Horse Conversation & Underwriting Agent
-    Specialist: Lauren (Acquisitions Underwriter at 407 Flips)
-    """
-
-    def __init__(self):
-        pass
-
-    def get_initial_fixer_state(self, property_data: Dict[str, Any]) -> Dict[str, Any]:
-        list_price = float(property_data.get("list_price") or 0.0)
-        redfin_est = float(property_data.get("redfin_estimate") or property_data.get("zestimate") or (list_price * 1.25 if list_price else 275000.0))
-        sqft = float(property_data.get("sqft") or 1200)
-
-        # Baseline calculation at $40/sqft + $10k buffer
-        baseline_calc = calculate_trojan_horse_mao(
-            arv=redfin_est,
-            sqft=sqft,
-            rehab_per_sqft=40.0,
-            high_ticket_total=10000.0,
-            flipper_profit_pct=0.15,
-            wholesale_fee=0.0
-        )
-
-        city = property_data.get("city", "Florida")
-        address = property_data.get("address", "")
-        zip_code = property_data.get("zip", "")
-        raw_county = property_data.get("county")
-        county = raw_county if (raw_county and raw_county not in ["BREVARD", "FLORIDA"] or "BREVARD" in city.upper()) else infer_florida_county(city, address, zip_code)
-        if not county or county == "FLORIDA":
-            county = infer_florida_county(city, address, zip_code)
-
-        return {
-            "id": property_data.get("id") or f"fixer_{int(time.time())}_{property_data.get('address', 'prop').replace(' ', '_')[:20]}",
-            "address": address,
-            "city": city,
-            "county": county,
-            "zip": zip_code,
-            "list_price": list_price,
-            "redfin_estimate": redfin_est,
-            "dom": int(property_data.get("dom") or 1),
-            "sqft": sqft,
-            "beds": property_data.get("beds", ""),
-            "baths": property_data.get("baths", ""),
-            "year_built": property_data.get("year_built", ""),
-            "photo_url": property_data.get("photo_url", ""),
-            "redfin_url": property_data.get("redfin_url", ""),
-            "remarks": property_data.get("remarks", ""),
-            # Listing Agent
-            "agent_name": property_data.get("agent_name", "Listing Agent"),
-            "agent_phone": property_data.get("agent_phone", ""),
-            "agent_email": property_data.get("agent_email", ""),
-            "brokerage": property_data.get("brokerage", ""),
-            # Underwriting State
-            "underwriting": baseline_calc,
-            "agent_repair_estimate": None,
-            "agent_arv_estimate": None,
-            "effective_arv": redfin_est,
-            "current_node": "OPENING_HOOK",
-            "status": "NEW",  # NEW, VETTING_REPAIRS, ARV_ANCHORED, MATH_PRESENTED, LOI_SENT, APPT_SET, 30_DAY_FOLLOWUP, DEAD
-            "messages": [],
-            "standing_loi_sent": False,
-            "last_interaction": time.strftime("%Y-%m-%d %H:%M:%S")
-        }
-
-from datetime import datetime, timedelta
 
 def check_underwriting_contradictions(fixer: Dict[str, Any], current_msg: str = "") -> Tuple[bool, List[str]]:
     """
@@ -325,14 +341,14 @@ class LaurenEngine:
         redfin_est = float(property_data.get("redfin_estimate") or property_data.get("zestimate") or (list_price * 1.25 if list_price else 275000.0))
         sqft = float(property_data.get("sqft") or 1200)
 
-        # Baseline calculation at $40/sqft + $10k buffer
+        # Baseline calculation at $40/sqft (no assumed high-ticket items unless checked)
         baseline_calc = calculate_trojan_horse_mao(
             arv=redfin_est,
             sqft=sqft,
             rehab_per_sqft=40.0,
-            high_ticket_total=10000.0,
+            high_ticket_total=0.0,
             flipper_profit_pct=0.15,
-            wholesale_fee=0.0
+            wholesale_fee=0.0,
         )
 
         city = property_data.get("city", "Florida")
@@ -370,84 +386,401 @@ class LaurenEngine:
             "agent_arv_estimate": None,
             "effective_arv": redfin_est,
             "current_node": "OPENING_HOOK",
-            "status": "NEW",  # NEW, VETTING_REPAIRS, ARV_ANCHORED, MATH_PRESENTED, LOI_SENT, APPT_SET, 30_DAY_FOLLOWUP, DEAD
+            "status": "NEW",
             "messages": [],
             "standing_loi_sent": False,
             "underwriting_contradiction_flag": False,
             "contradiction_details": [],
             "followup_task": None,
-            "last_interaction": time.strftime("%Y-%m-%d %H:%M:%S")
+            "last_interaction": time.strftime("%Y-%m-%d %H:%M:%S"),
         }
 
     def generate_opening_hook(self, fixer: Dict[str, Any]) -> str:
         """
-        Creates natural, concise opening SMS applying the Don't Look Stupid rule & Muse Critique.
-        - Opener template rule: Always includes FULL street address (never street name alone).
-        - Never leads with off-MLS private intel (utilities off, liens, etc.) that the agent cannot verify.
-        - Introduces as 'Lauren here' or 'its Lauren'.
-        - Crisp, professional investor tone without fake gushing or syrupy gratitude.
-        - Strict zero hyphens rule.
+        Locked Step 1 Opener (2026-12-13):
+        "Hi [first name], this is Lauren. Been looking at your [address] listing,
+        looks like it could be a good project for us. Anything else I should know
+        that is not in the listing before I run my numbers?"
+        First name only, street address only (number + street + suffix, no city/ZIP).
         """
-        agent_first = fixer.get("agent_name", "there").split()[0]
-        addr = fixer.get("address") or "the property"
-        # Ensure full street address (e.g. 7158 Summit Dr)
-        if addr and addr != "the property" and not re.match(r'^\d+', addr.strip()):
-            # If street number missing, fallback to whatever address is present
-            addr = fixer.get("address", "the property")
+        raw_agent_name = (fixer.get("agent_name") or "").strip()
+        agent_first = raw_agent_name.split()[0] if raw_agent_name else "there"
+        street = format_street_address(fixer.get("address") or "the property")
 
-        remarks = fixer.get("remarks", "").lower()
-
-        # Identify mentioned items from public MLS remarks to avoid asking about them
-        has_cash_only = "cash" in remarks or "hard money" in remarks
-        has_as_is = "as is" in remarks or "as-is" in remarks
-        has_repairs_needed = any(w in remarks for w in ["needs", "handyman", "tlc", "fixer", "roof", "updating", "work"])
-
-        retail_target = random.choice(RETAIL_CONDITION_TARGETS)
-
-        intro = random.choice([
-            f"Hey {agent_first}, Lauren here.",
-            f"Hi {agent_first}, its Lauren.",
-            f"Hey {agent_first}, its Lauren.",
-            f"Hi {agent_first}, Lauren here."
-        ])
-
-        if has_cash_only or has_as_is or has_repairs_needed:
-            # Listing remarks already mention condition/repairs - acknowledge once and ask for anything else major
-            angles = [
-                f"{intro} Looking to write a cash offer on {addr}. Outside of what is already listed, is there anything else I should know before I pencil it out?",
-                f"{intro} Want to make a clean cash offer on {addr}. Beyond what is noted in the listing, anything major I should know before I pencil it out?",
-                f"{intro} Had a quick question on {addr}. Beyond what is noted in the listing, does it need any other heavy work to reach {retail_target}?",
-                f"{intro} Checked out {addr}. Outside of what you have in the listing remarks, are there any other big ticket repairs needed to hit {retail_target}?",
-                f"{intro} Reaching out regarding {addr}. Other than what is disclosed online, is there anything else major needed before I pencil out an offer?"
-            ]
-        else:
-            # Clean / Standard listing remarks
-            angles = [
-                f"{intro} Looking to put together a cash offer on {addr}. Other than what is listed online, anything I should know before I pencil it out?",
-                f"{intro} Want to write an offer on {addr}. Besides what you have in the listing remarks, anything I should know before I pencil it out?",
-                f"{intro} Had a quick question on {addr}. Other than what is noted in the listing, are there any big ticket repairs needed to get it to {retail_target}?",
-                f"{intro} Reaching out about {addr}. Outside of what is listed online, does the house need any major work before I pencil out an offer?",
-                f"{intro} Quick question on {addr}. Besides what you have listed, does it need any heavy mechanical or structural updates to reach {retail_target}?"
-            ]
-
-        full_text = random.choice(angles)
+        full_text = (
+            f"Hi {agent_first}, this is Lauren. I've been looking at your {street} listing "
+            "and it could be a good project for us. Anything I should know "
+            "that isn't in the listing before I run my numbers?"
+        )
         return sanitize_sms_no_hyphens(full_text)
+
+    def generate_offer_heads_up_sms(self, fixer: Dict[str, Any], offer_override: Optional[float] = None) -> str:
+        """
+        Locked Pair 1 — LOI Offer Heads-Up SMS, loaded into the card SMS box
+        after the LOI email goes out (never auto-sent on UI click).
+        """
+        raw_agent_name = (fixer.get("agent_name") or "there").strip()
+        agent_first = raw_agent_name.split()[0] if raw_agent_name else "there"
+        street = format_street_address(fixer.get("address") or "the property")
+
+        uw = fixer.get("underwriting") or {}
+        if offer_override is not None and float(offer_override) > 0:
+            offer_val = float(offer_override)
+        else:
+            offer_val = float(uw.get("offer_price") or uw.get("dispo_target") or 0.0)
+
+        sms_text = (
+            f"Hello {agent_first}, it's Lauren. We just emailed over our offer on {street} "
+            f"at {format_short_k(offer_val)} cash as is with the comps attached. "
+            "Let me know what the seller thinks when you get a chance to present it."
+        )
+        return sanitize_sms_no_hyphens(sms_text)
+
+    def generate_farbar_offer_email(
+        self,
+        fixer: Dict[str, Any],
+        offer_override: Optional[float] = None,
+        inspection_days: int = 7,
+        closing_timeline: str = "21 days or sooner",
+        acceptance_days: int = 2,
+    ) -> Tuple[str, str]:
+        """
+        Locked Pair 2 — Direct FAR/BAR Offer Email (+ filled 14-page FAR/BAR PDF + Comp Report PDF).
+        Returns (subject, html_body).
+        """
+        raw_agent_name = (fixer.get("agent_name") or "there").strip()
+        agent_first = raw_agent_name.split()[0] if raw_agent_name else "there"
+        street = format_street_address(fixer.get("address") or "the property")
+
+        uw = fixer.get("underwriting") or {}
+        arv_uw = fixer.get("arv_underwriting") or {}
+        sqft = float(fixer.get("sqft") or uw.get("sqft") or 1200.0)
+
+        arv_val = float(uw.get("arv") or fixer.get("effective_arv") or fixer.get("redfin_estimate") or 0.0)
+        repairs_val = float(uw.get("total_rehab") or arv_uw.get("total_rehab") or (sqft * 40.0))
+        if offer_override is not None and float(offer_override) > 0:
+            offer_val = float(offer_override)
+        else:
+            offer_val = float(uw.get("offer_price") or uw.get("dispo_target") or 0.0)
+
+        insp = int(inspection_days or 7)
+        close_str = str(closing_timeline or "21 days or sooner").strip() or "21 days or sooner"
+        acc = int(acceptance_days or 2)
+
+        subject = f"Cash offer and contract for {street}"
+        html_body = (
+            f"<p>Hello {agent_first},</p>\n"
+            f"<p>Thanks for chatting with Lauren about {street}. I put our offer on a contract for you to share with the seller.</p>\n"
+            f"<p>I'm at ${offer_val:,.0f} cash, as is, based on renovated comps around ${arv_val:,.0f} and roughly ${repairs_val:,.0f} in repairs. The contract and the comp report are both attached.</p>\n"
+            f"<p>It's 1% EMD, {insp} day inspection, and closing in {close_str}. I cover closing costs, and since I'm unrepresented you keep both sides and the full commission. The offer is open for {acc} days.</p>\n"
+            "<p>Let me know what the seller thinks.</p>\n"
+            "<p>Thanks,<br>\n"
+            "Johnathan Roberts<br>\n"
+            "john@407flips.com<br>\n"
+            "(407) 815-5043<br>\n"
+            "407flips.com</p>"
+        )
+        return subject, html_body
+
+    def generate_farbar_heads_up_sms(self, fixer: Dict[str, Any], offer_override: Optional[float] = None) -> str:
+        """
+        Locked Pair 2 — Contract Offer Heads-Up SMS, loaded into the card SMS box
+        after the FAR/BAR + Comps email goes out (never auto-sent on UI click).
+        """
+        raw_agent_name = (fixer.get("agent_name") or "there").strip()
+        agent_first = raw_agent_name.split()[0] if raw_agent_name else "there"
+        street = format_street_address(fixer.get("address") or "the property")
+
+        uw = fixer.get("underwriting") or {}
+        if offer_override is not None and float(offer_override) > 0:
+            offer_val = float(offer_override)
+        else:
+            offer_val = float(uw.get("offer_price") or uw.get("dispo_target") or 0.0)
+
+        sms_text = (
+            f"Hello {agent_first}, it's Lauren. We just emailed over the contract and comps for {street} "
+            f"at {format_short_k(offer_val)} cash as is. "
+            "Let me know what the seller thinks once you get a chance to present it."
+        )
+        return sanitize_sms_no_hyphens(sms_text)
+
+    def generate_pandadoc_heads_up_sms(self, fixer: Dict[str, Any]) -> str:
+        """
+        Locked Pair 3 — PandaDoc Final Contract Heads-Up SMS, loaded into the card SMS box
+        after the final PandaDoc e-sign contract is dispatched.
+        """
+        raw_agent_name = (fixer.get("agent_name") or "there").strip()
+        agent_first = raw_agent_name.split()[0] if raw_agent_name else "there"
+        street = format_street_address(fixer.get("address") or "the property")
+
+        sms_text = (
+            f"Hello {agent_first}, it's Lauren. We just sent the contract for {street} "
+            "over through PandaDoc for signature. Looking forward to getting this one closed with you."
+        )
+        return sanitize_sms_no_hyphens(sms_text)
+
+    def generate_loi_sms(self, fixer: Dict[str, Any]) -> str:
+        """
+        Locked-in LOI SMS template (John 2026-11-30):
+        "Hi {First}, ran the numbers on {Street}. Comps {ARV}k renovated, {Tier} {Rehab}k,
+        puts me at {Offer}k cash as is. 1% EMD, 5 day inspection, 3 day expiry, I pay closing.
+        You keep both sides, full commission. Can you present it? John, 407 Flips"
+        """
+        raw_agent_name = (fixer.get("agent_name") or "there").strip()
+        agent_first = raw_agent_name.split()[0] if raw_agent_name else "there"
+        street = format_street_address(fixer.get("address") or "Property")
+
+        uw = fixer.get("underwriting") or {}
+        arv_uw = fixer.get("arv_underwriting") or {}
+        sqft = float(fixer.get("sqft") or uw.get("sqft") or 1200.0)
+
+        arv_val = float(uw.get("arv") or fixer.get("effective_arv") or fixer.get("redfin_estimate") or 0.0)
+        repairs_val = float(uw.get("total_rehab") or arv_uw.get("total_rehab") or (sqft * 40.0))
+        offer_val = float(uw.get("offer_price") or uw.get("dispo_target") or 0.0)
+        rehab_rate = uw.get("rehab_per_sqft")
+        if rehab_rate is None:
+            rehab_rate = arv_uw.get("rehab_per_sqft")
+        if rehab_rate is None and sqft > 0:
+            rehab_rate = repairs_val / sqft
+
+        tier_label = get_rehab_tier_label(rehab_rate, uw.get("rehab_tier") or arv_uw.get("rehab_tier"))
+
+        sms_text = (
+            f"Hi {agent_first}, ran the numbers on {street}. "
+            f"Comps {format_short_k(arv_val)} renovated, {tier_label} {format_short_k(repairs_val)}, "
+            f"puts me at {format_short_k(offer_val)} cash as is. "
+            f"1% EMD, 7 day inspection, 21 day close, 2 day expiry, I pay closing. "
+            f"You keep both sides, full commission. "
+            f"Can you present it? John, 407 Flips"
+        )
+        return sanitize_sms_no_hyphens(sms_text)
+
+    def _current_rehab_and_tier(self, fixer: Dict[str, Any]) -> Tuple[float, float, str]:
+        """Return (total_rehab, rehab_per_sqft, tier_label) from the best underwriting source on the card."""
+        uw = fixer.get("underwriting") or {}
+        arv_uw = fixer.get("arv_underwriting") or {}
+        sqft = float(fixer.get("sqft") or uw.get("sqft") or 1200.0)
+
+        agreed = fixer.get("agreed_rehab") or fixer.get("agent_repair_estimate")
+        if agreed and float(agreed) > 0:
+            total_rehab = float(agreed)
+        elif arv_uw.get("total_rehab") and float(arv_uw["total_rehab"]) > 0:
+            total_rehab = float(arv_uw["total_rehab"])
+        elif uw.get("total_rehab") and float(uw["total_rehab"]) > 0:
+            total_rehab = float(uw["total_rehab"])
+        else:
+            total_rehab = sqft * 40.0
+
+        rate = arv_uw.get("rehab_per_sqft") or uw.get("rehab_per_sqft")
+        if not rate and sqft > 0:
+            rate = total_rehab / sqft
+        rate = float(rate or 40.0)
+        tier_label = get_rehab_tier_label(rate, uw.get("rehab_tier") or arv_uw.get("rehab_tier"))
+        return total_rehab, rate, tier_label
+
+    def _current_arv(self, fixer: Dict[str, Any]) -> float:
+        uw = fixer.get("underwriting") or {}
+        arv_uw = fixer.get("arv_underwriting") or {}
+        return float(
+            fixer.get("effective_arv")
+            or uw.get("arv")
+            or arv_uw.get("arv")
+            or fixer.get("redfin_estimate")
+            or 250000.0
+        )
+
+    def _rehab_float_line(self, fixer: Dict[str, Any]) -> Tuple[str, float]:
+        total_rehab, _, tier_label = self._current_rehab_and_tier(fixer)
+        tier_lower = tier_label.lower()
+        if not tier_lower.endswith("rehab") and tier_lower != "turnkey":
+            tier_phrase = f"{tier_lower} rehab"
+        else:
+            tier_phrase = tier_lower
+        line = f"With the repairs needed it looks like a {tier_phrase}, should be around {format_short_k(total_rehab)}, that sound about right?"
+        return line, total_rehab
+
+    def _rehab_bracket_line(self, total_rehab: float) -> str:
+        low = max(10000.0, round((total_rehab * 0.85) / 5000.0) * 5000.0)
+        high = max(low + 10000.0, round((total_rehab * 1.15) / 5000.0) * 5000.0)
+        return f"More like {format_short_k(low)} or {format_short_k(high)} to get it turnkey?"
+
+    def _build_scope_confirm_reply(self, fixer: Dict[str, Any], message: str) -> Tuple[str, bool]:
+        """
+        Build the Step 3 scope-confirm reply reflecting what the agent said is wrong.
+        Returns (reply_text, used_float_backup).
+        """
+        clean = message.lower()
+        disclosed = extract_disclosed_items(fixer.get("remarks") or "")
+
+        mentioned_heavy = any(
+            re.search(pat, clean)
+            for pat in (
+                r"\broof\b", r"\ba/?c\b", r"\bhvac\b", r"\bplumbing\b", r"\brepipe\b",
+                r"\belectrical\b", r"\bpanel\b", r"\bfoundation\b", r"\bstructural\b", r"\bfull gut\b",
+            )
+        )
+
+        # If agent already described big-ticket/heavy items, scope confirm "mostly cosmetic" does not fit -> float backup
+        if mentioned_heavy:
+            float_line, total_rehab = self._rehab_float_line(fixer)
+            fixer["floated_rehab"] = total_rehab
+            return float_line, True
+
+        # Reflect cosmetic items the agent mentioned, or default to kitchen, baths, floors
+        cosmetic_map = [
+            (r"\bkitchen\b", "kitchen"),
+            (r"\bbath(?:room)?s?\b", "baths"),
+            (r"\bfloor(?:ing|s)?\b|\bcarpet\b|\btile\b", "floors"),
+            (r"\bpaint(?:ing)?\b", "paint"),
+            (r"\bappliances?\b", "appliances"),
+        ]
+        found_items = [label for pat, label in cosmetic_map if re.search(pat, clean)]
+        items_str = ", ".join(found_items) if found_items else "kitchen, baths, floors"
+
+        roof_done = "roof" in disclosed
+        ac_done = "ac" in disclosed
+        if not roof_done and not ac_done:
+            tail = "Nothing big like roof or AC left?"
+        elif roof_done and not ac_done:
+            tail = "Nothing big like AC left?"
+        elif ac_done and not roof_done:
+            tail = "Nothing big like roof left?"
+        else:
+            tail = "Nothing else big left?"
+
+        return f"So it's mostly cosmetic then, {items_str}? {tail}", False
+
+    def _recompute_underwriting_from_agreed(
+        self,
+        fixer: Dict[str, Any],
+        agreed_arv: float,
+        agreed_rehab: float,
+    ) -> Dict[str, Any]:
+        """
+        Recomputes fixer['underwriting'] using the EXACT agreed ARV and agreed rehab
+        (9% fees, 15% profit, no arbitrary haircuts or sqft*40 overwrites).
+        """
+        existing_uw = dict(fixer.get("underwriting") or {})
+        arv_uw = fixer.get("arv_underwriting") or {}
+        sqft = float(fixer.get("sqft") or existing_uw.get("sqft") or 1200.0)
+        ws_fee = float(existing_uw.get("wholesale_fee") or 0.0)
+
+        # Keep existing $/sqft + high_ticket breakdown if it reproduces agreed_rehab; otherwise derive cleanly
+        orig_rate = arv_uw.get("rehab_per_sqft") if arv_uw.get("rehab_per_sqft") is not None else existing_uw.get("rehab_per_sqft")
+        orig_ht = arv_uw.get("high_ticket_total") if arv_uw.get("high_ticket_total") is not None else existing_uw.get("high_ticket_total", 0.0)
+        if orig_rate is not None and abs((sqft * float(orig_rate) + float(orig_ht or 0.0)) - agreed_rehab) <= 50.0:
+            rehab_per_sqft = float(orig_rate)
+            high_ticket_total = round(max(0.0, agreed_rehab - (sqft * rehab_per_sqft)), 2)
+        elif sqft > 0:
+            rehab_per_sqft = round(agreed_rehab / sqft, 2)
+            high_ticket_total = 0.0
+        else:
+            rehab_per_sqft = 0.0
+            high_ticket_total = round(agreed_rehab, 2)
+
+        calc = calculate_trojan_horse_mao(
+            arv=agreed_arv,
+            sqft=sqft,
+            rehab_per_sqft=rehab_per_sqft,
+            high_ticket_total=high_ticket_total,
+            closing_cost_pct=0.02,
+            carrying_cost_pct=0.02,
+            commission_pct=0.05,
+            flipper_profit_pct=0.15,
+            wholesale_fee=ws_fee,
+        )
+        # Ensure total_rehab equals exact agreed_rehab (no float rounding drift)
+        calc["total_rehab"] = round(agreed_rehab, 2)
+        calc["rehab_pct_of_arv"] = round((agreed_rehab / agreed_arv) * 100.0, 1) if agreed_arv > 0 else 0.0
+        dispo = max(0.0, agreed_arv - agreed_rehab - calc["total_fees"] - calc["flippers_profit"])
+        offer = max(0.0, dispo - ws_fee)
+        calc["dispo_target"] = round(dispo, 2)
+        calc["offer_price"] = round(offer, 2)
+        calc["discount_from_arv_pct"] = round((1 - (offer / agreed_arv)) * 100.0, 1) if agreed_arv > 0 else 0.0
+        calc["math_explanation"] = (
+            f"ARV (${agreed_arv:,.0f}) - Repairs (${agreed_rehab:,.0f}) - Fees (${calc['total_fees']:,.0f}) "
+            f"- 15% Profit (${calc['flippers_profit']:,.0f}) = Target Offer: ${offer:,.0f}"
+        )
+
+        # Preserve useful metadata from existing/Get ARV underwriting
+        for key in ("rehab_tier", "comps", "completed_capex", "one_line_justification", "arv_below_as_is_flag", "sanity_warnings"):
+            if key in existing_uw:
+                calc[key] = existing_uw[key]
+            elif key in arv_uw:
+                calc[key] = arv_uw[key]
+        if "rehab_tier" not in calc or not calc["rehab_tier"]:
+            calc["rehab_tier"] = get_rehab_tier_label(rehab_per_sqft)
+
+        # Update three offer card figures from the new ARV & MAO
+        calc["clean_cash_offer"] = round((dispo * 0.96) / 100.0) * 100.0
+        calc["inspection_offer"] = round(dispo, 2)
+        calc["terms_offer"] = round((agreed_arv * 0.68) / 100.0) * 100.0
+
+        fixer["effective_arv"] = round(agreed_arv, 2)
+        fixer["underwriting"] = calc
+        return calc
+
+    def _build_followup_reply(self, fixer: Dict[str, Any], message: str) -> str:
+        """
+        Locked Step 2 Follow-up (2026-12-13) — adapts to what is still missing
+        across listing remarks, prior inbound messages, and the current reply:
+        - Both roof and AC covered -> major issues beyond that / mostly cosmetic
+        - Neither covered -> How old are the roof and AC?
+        - Only roof covered (AC missing) -> How old is the AC?
+        - Only AC covered (roof missing) -> How old is the roof?
+        """
+        combined_sources = " ".join([
+            str(fixer.get("remarks") or ""),
+            str(message or ""),
+            " ".join(
+                str(m.get("text") or "")
+                for m in fixer.get("messages", [])
+                if m.get("direction") == "INBOUND"
+            ),
+        ])
+        disclosed = extract_disclosed_items(combined_sources)
+        roof_known = "roof" in disclosed
+        ac_known = "ac" in disclosed
+
+        if roof_known and ac_known:
+            return (
+                "Thanks, appreciate that. Any bigger issues like foundation, electrical or plumbing, "
+                "or is the rest mostly cosmetic?"
+            )
+        if not roof_known and not ac_known:
+            return "Thanks, appreciate that. How old are the roof and AC, and any other major issues I should factor in?"
+        if roof_known and not ac_known:
+            return "Thanks, appreciate that. How old is the AC, and any other major issues I should factor in?"
+        return "Thanks, appreciate that. How old is the roof, and any other major issues I should factor in?"
+
+    def _build_pencil_out_reply(self, fixer: Dict[str, Any]) -> str:
+        """
+        Locked Step 3 Pencil-it-out + confirm actual agent email (never a placeholder).
+        """
+        agent_email = (fixer.get("agent_email") or "").strip()
+        if agent_email:
+            return (
+                "Thanks for the info, I'll pencil it out with what I have and get back to you with my offer. "
+                f"Is {agent_email} the best email to send it to?"
+            )
+        return (
+            "Thanks for the info, I'll pencil it out with what I have and get back to you with my offer. "
+            "What's the best email to send it to?"
+        )
 
     def evaluate_inbound(self, fixer: Dict[str, Any], message: str) -> Dict[str, Any]:
         """
-        Processes an agent reply through Lauren's Trojan Horse engine.
-        Applies Muse Critique, Asymmetric ARV Arbitrage, Nate Barger MAO math,
-        Deflection Auto-Pivot, Soft-No 30-Day Check-in, Number-Change Re-route,
-        and Underwriting Contradiction Checks.
+        Processes an agent reply through Lauren's simplified 4-step SMS flow (2026-12-13):
+        1. Opener -> 2. Follow Up (roof/AC aware) -> 3. Pencil Out (confirm email) -> 4. Offer Sent (heads-up after LOI email)
+        Plus locked reply templates: Who is this, Who is John, Pushback on the number,
+        Just send your offer, and Volunteered lower comp number (note only, never overwrites ARV).
         """
         from src.storage import add_global_opt_out, extract_reroute_phone_number
 
         clean_msg = message.lower().strip()
         curr_node = fixer.get("current_node", "OPENING_HOOK")
-        agent_first = fixer.get("agent_name", "there").split()[0]
-        addr = fixer.get("address", "the property")
-        redfin_est = fixer.get("redfin_estimate") or 250000.0
-        sqft = fixer.get("sqft") or 1200.0
+        street = format_street_address(fixer.get("address") or "the property")
+        our_arv = self._current_arv(fixer)
 
         # 0. Number-Change Re-route Detection
         new_reroute_phone = extract_reroute_phone_number(message)
@@ -468,43 +801,52 @@ class LaurenEngine:
                 "action": "OPT_OUT",
                 "reply_text": "",
                 "node": "DEAD",
-                "reason": "Agent requested opt-out. Suppressed globally across Brooke & Lauren desks."
+                "reason": "Agent requested opt-out. Suppressed globally across Brooke & Lauren desks.",
             }
 
-        # 2. Identity Inquiry ("Who is this?")
-        if any(w in clean_msg for w in ["who is this", "who's this", "whos this", "who are you", "what company", "who is texting"]):
+        # 2. "Who is John" Inquiry (ONLY if the agent explicitly asks about John)
+        if re.search(r"\bwho(?:'?s|\s+is)\s+john\b", clean_msg) or re.search(r"\bwho\s+is\s+johnathan\b", clean_msg):
             reply = (
-                f"Hey {agent_first}, its Lauren. John and I are local buyers looking for our next renovation project in "
-                f"{fixer.get('city', 'the area')}. Reached out regarding {addr}. Are you still working with the sellers on this one?"
+                "John's my partner, he handles the buying side. The offer in your email is from him, "
+                "and he'll get a contract over once the seller accepts."
             )
-            fixer["current_node"] = "IDENTITY_ANSWERED"
+            return {
+                "action": "SUGGEST",
+                "reply_text": reply,
+                "node": curr_node,
+                "reason": "Agent asked who John is. Explained John is buying partner who sent the LOI email.",
+            }
+
+        # 3. "Who is this" Inquiry
+        if any(w in clean_msg for w in ["who is this", "who's this", "whos this", "who are you", "what company", "who is texting"]):
+            reply = f"It's Lauren, we've been texting about your {street} listing."
             return {
                 "action": "SUGGEST",
                 "reply_text": sanitize_sms_no_hyphens(reply),
-                "node": "IDENTITY_ANSWERED",
-                "reason": "Lauren introduced herself and partner John, refocusing on the property."
+                "node": curr_node,
+                "reason": "Agent asked who is texting. Replied as Lauren referencing the street address.",
             }
 
-        # 3. Agent / Representation / Licensing Inquiry ("Are you an agent?", "Are you licensed?", "Do you have an agent?")
+        # 4. Agent / Representation / Licensing Inquiry
         if any(w in clean_msg for w in ["are you an agent", "are you a realtor", "are you licensed", "are you the buyer", "do you have an agent", "who is your agent", "are you represented", "is this an agent", "what brokerage"]):
             reply = (
-                "No, we are direct cash buyers. We are unrepresented, so you can write up the offer for us if the numbers work. Are the sellers flexible on price for a quick close?"
+                "No, we're direct cash buyers and unrepresented, so you can write up the offer for us if the numbers work. "
+                "Are the sellers flexible on price for a quick close?"
             )
-            fixer["current_node"] = "UNREPRESENTED_CONFIRMED"
             return {
                 "action": "SUGGEST",
                 "reply_text": sanitize_sms_no_hyphens(reply),
-                "node": "UNREPRESENTED_CONFIRMED",
-                "reason": "Agent asked about representation status. Clarified direct unrepresented cash buyer with double commission incentive."
+                "node": curr_node,
+                "reason": "Agent asked about representation status. Clarified direct unrepresented cash buyer.",
             }
 
-        # 4. Soft-No Detection -> Auto-log 30-Day Follow-Up Task
+        # 5. Soft-No Detection -> Auto-log 30-Day Follow-Up Task
         SOFT_NO_PATTERNS = [
             "keep you in mind", "keep you guys in mind", "keep your info", "keep in mind",
             "nothing right now", "not right now", "nothing at this time", "nothing at the moment",
             "not at this time", "not at the moment", "maybe in the future", "maybe later",
             "will keep an eye out", "ill let you know if something comes up", "will let you know",
-            "will reach out if anything pops up", "don't have anything right now", "dont have anything right now"
+            "will reach out if anything pops up", "don't have anything right now", "dont have anything right now",
         ]
         if any(p in clean_msg for p in SOFT_NO_PATTERNS):
             followup_date = (datetime.now() + timedelta(days=30)).strftime("%Y-%m-%d")
@@ -513,209 +855,141 @@ class LaurenEngine:
                 "scheduled_date": followup_date,
                 "status": "PENDING",
                 "created_at": time.strftime("%Y-%m-%d %H:%M:%S"),
-                "note": "Agent replied with soft no. Auto-logged 30-day follow-up task."
+                "note": "Agent replied with soft no. Auto-logged 30-day follow-up task.",
             }
             fixer["current_node"] = "30_DAY_FOLLOWUP"
             fixer["status"] = "30_DAY_FOLLOWUP"
             reply = (
-                "Appreciate it! We will keep an eye out and check back in a few weeks. If anything changes with this one or another project pops up, feel free to reach out anytime."
+                "Appreciate it! We'll keep an eye out and check back in a few weeks. "
+                "If anything changes on this one or another project pops up, feel free to reach out anytime."
             )
             return {
                 "action": "SUGGEST",
                 "reply_text": sanitize_sms_no_hyphens(reply),
                 "node": "30_DAY_FOLLOWUP",
-                "reason": "Agent gave a soft no. Auto-logged 30-day follow-up task instead of closing thread."
+                "reason": "Agent gave a soft no. Auto-logged 30-day follow-up task instead of closing thread.",
             }
 
-        # 5. Deflection Detection -> Auto-Pivot to ARV Extraction Rule
-        DEFLECTION_PATTERNS = [
-            "inspection summary covers",
-            "inspection report covers",
-            "everything they know",
-            "all in the listing",
-            "that's all in the listing",
-            "thats all in the listing",
-            "everything is in the listing",
-            "everything in the listing",
-            "i don't have more info",
-            "dont have more info",
-            "dont have any more info",
-            "don't know anything else",
-            "dont know anything else",
-            "see the mls",
-            "check the mls",
-            "all info is on the listing",
-            "read the remarks",
-            "refer to listing",
-            "see inspection report",
-            "attached inspection",
-            "dont know much about it",
-            "seller doesn't know anything else",
-            "seller doesnt know anything else"
+        # 6. Pushback on the number
+        LOWBALL_PUSHBACK_PATTERNS = [
+            "lowball", "low ball", "low offer", "any lower", "not going lower", "going lower",
+            "won't go lower", "wont go lower", "lower than list", "below list", "not taking low",
+            "turned down", "tuned down", "too low", "no way", "seller won't", "seller wont",
+            "anything under", "insulting", "firm on", "waste of time", "pass on",
+            "cannot accept", "cant accept", "no low",
         ]
-        has_deflection = any(d in clean_msg for d in DEFLECTION_PATTERNS)
-
-        if has_deflection and curr_node in ["OPENING_HOOK", "NEW", "ASKED_REPAIR_SCOPE", "ASKED_REPAIR_COST"]:
-            fixer["repair_notes"] = fixer.get("repair_notes", "") + " | " + message
+        if any(p in clean_msg for p in LOWBALL_PUSHBACK_PATTERNS):
             reply = (
-                "Makes sense. Once it is all brought back to top dollar condition, what do you realistically think it lists and sells for on the back end?"
+                "Fair, but it's based on repairs plus my margin, comps are in the email. "
+                "Where would we need to be for the seller to look at it?"
             )
-            fixer["current_node"] = "ASKED_AGENT_ARV"
+            return {
+                "action": "SUGGEST",
+                "reply_text": reply,
+                "node": curr_node,
+                "reason": "Pushback on the number detected. Replied with locked pushback template.",
+            }
+
+        # 7. "Just send your offer"
+        JUST_SEND_OFFER_PATTERNS = [
+            "just send your offer", "send your offer", "just send an offer", "send an offer",
+            "send over an offer", "submit an offer", "make an offer", "just send the offer",
+            "send the offer", "send over your offer", "put it in writing", "write it up",
+        ]
+        if any(p in clean_msg for p in JUST_SEND_OFFER_PATTERNS):
+            agent_email = (fixer.get("agent_email") or "").strip()
+            if agent_email:
+                reply = f"Sounds good, I'll get it over to you today. Is {agent_email} the best one?"
+            else:
+                reply = "Sounds good, I'll get it over to you today. What's the best email to send it to?"
+            fixer["current_node"] = "PENCIL_OUT"
+            fixer["status"] = "PENCIL_OUT"
+            return {
+                "action": "SUGGEST",
+                "reply_text": reply,
+                "node": "PENCIL_OUT",
+                "reason": "Agent asked to just send the offer. Confirmed email address and moved to Pencil Out.",
+            }
+
+        # 8. Agent volunteers a lower comp number (ONLY if strictly lower than our current ARV; note only, NEVER overwrite ARV)
+        cand_amount = self._extract_dollar_amount(message)
+        has_comp_word = bool(re.search(
+            r'\b(comps?|arv|resale|worth|sell for|list for|fixed up|renovated|sold for|going for|market)\b',
+            clean_msg,
+        ))
+        if (
+            cand_amount is not None
+            and our_arv > 0
+            and cand_amount < our_arv
+            and (has_comp_word or cand_amount >= (our_arv * 0.50))
+        ):
+            note_entry = f"Agent volunteered lower comp: ${cand_amount:,.0f} ({message.strip()})"
+            fixer["agent_volunteered_comp"] = cand_amount
+            fixer["comp_notes"] = (fixer.get("comp_notes", "") + " | " + note_entry).strip(" |")
+            fixer["repair_notes"] = (fixer.get("repair_notes", "") + " | " + note_entry).strip(" |")
+            reply = "That helps, appreciate it. I'll run it with that and get my offer over."
+            fixer["current_node"] = "PENCIL_OUT"
+            fixer["status"] = "PENCIL_OUT"
+            return {
+                "action": "SUGGEST",
+                "reply_text": reply,
+                "node": "PENCIL_OUT",
+                "reason": f"Agent volunteered lower comp (${cand_amount:,.0f} < ARV ${our_arv:,.0f}). Saved as note without modifying ARV/offer.",
+            }
+
+        # Record any condition details the agent shared and flag underwriting contradictions
+        fixer["repair_notes"] = (fixer.get("repair_notes", "") + " | " + message).strip(" |")
+        has_contradiction, contradiction_details = check_underwriting_contradictions(fixer, message)
+        fixer["underwriting_contradiction_flag"] = has_contradiction
+        fixer["contradiction_details"] = contradiction_details
+
+        # 9. Step 1 (Opener) -> Step 2 (Follow Up)
+        if curr_node in ["OPENING_HOOK", "NEW", None, ""]:
+            reply = self._build_followup_reply(fixer, message)
+            fixer["current_node"] = "FOLLOW_UP"
             fixer["status"] = "VETTING_REPAIRS"
             return {
                 "action": "SUGGEST",
-                "reply_text": sanitize_sms_no_hyphens(reply),
-                "node": "ASKED_AGENT_ARV",
-                "reason": "Deflection detected ('all in listing/inspection'). Flowchart Rule: Skipped condition questions and auto-pivoted to ARV extraction."
-            }
-
-        has_pushback = any(w in clean_msg for w in ["no way", "turned down", "too low", "seller won't", "seller wont", "under 180", "anything under", "insulting", "firm on", "waste of time", "pass on", "cannot accept", "cant accept", "gap"])
-        has_comp_word = bool(re.search(r'\b(comps?|arv|resale|worth|sell for|list for)\b', clean_msg))
-        has_repair_detail = any(w in clean_msg for w in ["roof", "a/c", "ac", "plumbing", "electrical", "dated", "rehab", "repairs", "work", "handyman", "kitchen", "bath", "flooring", "paint", "needs"])
-
-        # 6. Pushback & Price Resistance -> Trojan Horse Step 5: Send Standing Written LOI Rule
-        if has_pushback or (curr_node == "MATH_PRESENTED" and not has_comp_word and not has_repair_detail):
-            offer_val = fixer.get("underwriting", {}).get("offer_price") or 128000.0
-            reply = (
-                f"Totally understand we have a gap right now. I just emailed our formal written terms "
-                f"as a standing cash offer at ${offer_val:,.0f} in case the seller timeline or circumstances change, "
-                f"or if a retail buyer falls through. Our offer stands for 30 days. If anything shifts, John and I are ready to close clean in 14 days."
-            )
-            fixer["standing_loi_sent"] = True
-            fixer["status"] = "STANDING_LOI_SENT"
-            fixer["current_node"] = "STANDING_LOI_SENT"
-            return {
-                "action": "SUGGEST",
-                "reply_text": sanitize_sms_no_hyphens(reply),
-                "node": "STANDING_LOI_SENT",
-                "reason": "Agent objected or pushed back on price. Dispatched Standing Written LOI rule."
-            }
-
-        # 7. Agent already at ASKED_REPAIR_COST -> Advance to Trojan Horse Step 4 (Back-End Resale ARV)
-        if curr_node == "ASKED_REPAIR_COST" and not has_comp_word:
-            repair_cand = self._extract_dollar_amount(message)
-            if repair_cand and repair_cand < (redfin_est * 0.50):
-                fixer["agent_repair_estimate"] = repair_cand
-            else:
-                fixer["repair_notes"] = fixer.get("repair_notes", "") + " | " + message
-
-            reply = (
-                "Makes sense, sounds mostly cosmetic. What do you think it will realistically sell for once it is finished?"
-            )
-            fixer["current_node"] = "ASKED_AGENT_ARV"
-            fixer["status"] = "VETTING_REPAIRS"
-            return {
-                "action": "SUGGEST",
-                "reply_text": sanitize_sms_no_hyphens(reply),
-                "node": "ASKED_AGENT_ARV",
-                "reason": "Trojan Horse Step 3: Repair details noted, advancing to back end resale ARV."
-            }
-
-        # 8. Repair Scope Initial Detail (Agent details condition from Opening Hook) -> Trojan Horse Step 2
-        if has_repair_detail and not has_comp_word and curr_node in ["OPENING_HOOK", "NEW"]:
-            fixer["repair_notes"] = message
-            repair_cand = self._extract_dollar_amount(message)
-            if repair_cand and repair_cand < (redfin_est * 0.50):
-                fixer["agent_repair_estimate"] = repair_cand
-
-            retail_target = random.choice(RETAIL_CONDITION_TARGETS)
-            reply = (
-                f"Got it, that helps a lot. What ballpark dollar amount do you think is needed in materials and labor to get it {retail_target}?"
-            )
-            fixer["current_node"] = "ASKED_REPAIR_COST"
-            fixer["status"] = "VETTING_REPAIRS"
-            return {
-                "action": "SUGGEST",
-                "reply_text": sanitize_sms_no_hyphens(reply),
-                "node": "ASKED_REPAIR_COST",
-                "reason": "Trojan Horse Step 2: Repair scope noted, asking for repair dollar estimate."
-            }
-
-        # 9. Back-End ARV / Comps -> Trojan Horse Step 4: Execute Asymmetric ARV Arbitrage & Math Drop
-        if has_comp_word or curr_node == "ASKED_AGENT_ARV":
-            arv_cand = self._extract_dollar_amount(message)
-            agent_arv = arv_cand or redfin_est
-            fixer["agent_arv_estimate"] = agent_arv
-
-            # Underwriting Contradiction Check: Compare agent intel against repair inputs
-            has_contradiction, contradiction_details = check_underwriting_contradictions(fixer, message)
-            fixer["underwriting_contradiction_flag"] = has_contradiction
-            fixer["contradiction_details"] = contradiction_details
-
-            # ASYMMETRIC ARV ARBITRAGE RULE:
-            # 1. Agent comes in LOW: Accept their comp immediately! Say nothing about higher comps.
-            # 2. Agent comes in HIGH or close to right: Anchor them down showing low comps as possible.
-            if agent_arv < redfin_est:
-                effective_arv = agent_arv
-                intro_phrase = f"Running your numbers through our calculator: based on your ${agent_arv:,.0f} resale number"
-            else:
-                effective_arv = min(agent_arv * 0.85, redfin_est * 0.95)
-                intro_phrase = f"We looked closely at those comps, but recent conservative sales in the pocket are sitting lower around ${effective_arv:,.0f}. Running that through our calculator"
-
-            fixer["effective_arv"] = effective_arv
-
-            # Calculate rehab
-            est_repair = fixer.get("agent_repair_estimate")
-            if not est_repair or est_repair > (effective_arv * 0.50):
-                agent_rehab = (sqft * 40.0) + 10000.0
-            else:
-                agent_rehab = est_repair
-
-            # Run Nate Barger Formula
-            calc = calculate_trojan_horse_mao(
-                arv=effective_arv,
-                sqft=sqft,
-                rehab_per_sqft=35.0,
-                high_ticket_total=agent_rehab - (sqft * 35.0) if agent_rehab > (sqft * 35.0) else 10000.0,
-                closing_cost_pct=0.02,
-                carrying_cost_pct=0.02,
-                commission_pct=0.05,
-                flipper_profit_pct=0.15,
-                wholesale_fee=0.0
-            )
-            fixer["underwriting"] = calc
-            offer = calc["offer_price"]
-
-            if offer <= 0:
-                offer_phrase = "leaves zero margin at all"
-            else:
-                offer_phrase = f"puts John right around ${offer:,.0f} cash with zero inspection contingencies"
-
-            reply = (
-                f"{intro_phrase}, minus ~${agent_rehab:,.0f} in repairs, 9 percent in holding and commission fees, and our standard 15 percent margin "
-                f"{offer_phrase}. That is why we are coming in under that one. "
-                f"Would it make sense to send over an offer and have John connect with you?"
-            )
-            fixer["current_node"] = "MATH_PRESENTED"
-            fixer["status"] = "MATH_PRESENTED"
-            return {
-                "action": "SUGGEST",
-                "reply_text": sanitize_sms_no_hyphens(reply),
-                "node": "MATH_PRESENTED",
+                "reply_text": reply,
+                "node": "FOLLOW_UP",
                 "contradiction_flag": has_contradiction,
                 "contradiction_details": contradiction_details,
-                "reason": "Trojan Horse Step 4: Socratic math drop using agent's own figures." + (" [⚠️ Contradiction flagged: review repairs before sending]" if has_contradiction else "")
+                "reason": "Step 2 Follow Up: Adapted to what roof/AC details are still missing.",
             }
 
-        # 10. Default Step 1 Hook Follow-up
-        reply = (
-            f"Got it {agent_first}. In your opinion, what shape are the major mechanicals in "
-            f"(roof, AC, plumbing, electrical), and what kind of work do you think it needs to get it retail ready?"
-        )
-        fixer["current_node"] = "ASKED_REPAIR_SCOPE"
-        fixer["status"] = "VETTING_REPAIRS"
+        # 10. Step 2 (Follow Up) -> Step 3 (Pencil Out & confirm email)
+        reply = self._build_pencil_out_reply(fixer)
+        fixer["current_node"] = "PENCIL_OUT"
+        fixer["status"] = "PENCIL_OUT"
         return {
             "action": "SUGGEST",
-            "reply_text": sanitize_sms_no_hyphens(reply),
-            "node": "ASKED_REPAIR_SCOPE",
-            "reason": "Trojan Horse Step 1: Inquiring on repair scope directly from the agent without syrupy gratitude."
+            "reply_text": reply,
+            "node": "PENCIL_OUT",
+            "contradiction_flag": has_contradiction,
+            "contradiction_details": contradiction_details,
+            "reason": "Step 3 Pencil Out: Confirming agent email before sending LOI + comp report."
+            + (" [⚠️ Contradiction flagged: review repairs before sending]" if has_contradiction else ""),
         }
 
     def _extract_dollar_amount(self, text: str) -> Optional[float]:
+        """
+        Extracts a dollar amount or range from agent text.
+        Handles ranges like '350-355k' or '350k to 355k' (returns the conservative low bound 350000.0),
+        short k notation like '87.5k' or '$260k', and full dollar numbers like '350,000'.
+        """
         clean = text.lower().replace(",", "")
+        # Range with trailing k: e.g. '350-355k', '350 to 355k', '$350k - $355k'
+        range_k = re.search(r'\$?(\d+(?:\.\d+)?)\s*k?\s*(?:-|–|—|to)\s*\$?(\d+(?:\.\d+)?)\s*k\b', clean)
+        if range_k:
+            low_val = float(range_k.group(1))
+            high_val = float(range_k.group(2))
+            chosen = min(low_val, high_val)
+            return chosen * 1000.0
+        # Single k value: e.g. '350k', '87.5k', '$260k'
         k_m = re.search(r'\$?(\d+(?:\.\d+)?)\s*k\b', clean)
         if k_m:
             return float(k_m.group(1)) * 1000.0
+        # Full numeric value >= 5000: e.g. '$350000' or '260000'
         n_m = re.search(r'\$?(\d{4,8})\b', clean)
         if n_m:
             val = float(n_m.group(1))

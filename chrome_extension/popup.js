@@ -1,6 +1,29 @@
 let currentData = null;
 let bulkListings = [];
 
+function withTimeout(operation, milliseconds = 6000) {
+  let timer;
+  return Promise.race([
+    operation,
+    new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error('Redfin did not respond. Reload the Redfin page and try again.')), milliseconds);
+    })
+  ]).finally(() => clearTimeout(timer));
+}
+
+async function readRedfinTab(tabId) {
+  try {
+    const response = await withTimeout(chrome.tabs.sendMessage(tabId, { action: 'SCRAPE_REDFIN' }));
+    if (response?.success) return response;
+    throw new Error(response?.error || 'No response from the page.');
+  } catch {
+    await withTimeout(chrome.scripting.executeScript({ target: { tabId }, files: ['content.js'] }));
+    const response = await withTimeout(chrome.tabs.sendMessage(tabId, { action: 'SCRAPE_REDFIN' }));
+    if (!response?.success) throw new Error(response?.error || 'Could not read property or search details from this page.');
+    return response;
+  }
+}
+
 function inferFloridaCounty(city, address, zip) {
   const c = (city || "").toUpperCase().trim();
 
@@ -90,9 +113,22 @@ document.addEventListener("DOMContentLoaded", async () => {
   const modeBadge = document.getElementById("modeBadge");
 
   // Query active tab
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  let tab;
+  try {
+    const sourceTabId = new URLSearchParams(window.location.search).get('tabId');
+    if (sourceTabId !== null) {
+      if (!/^\d+$/.test(sourceTabId)) throw new Error('The source Redfin tab is invalid.');
+      tab = await withTimeout(chrome.tabs.get(Number(sourceTabId)));
+    } else {
+      [tab] = await withTimeout(chrome.tabs.query({ active: true, currentWindow: true }));
+    }
+  } catch (error) {
+    loadingBox.style.display = 'none';
+    showError(`Could not open the source tab: ${error.message}`);
+    return;
+  }
 
-  if (!tab || !tab.url || !tab.url.includes("redfin.com")) {
+  if (!tab || !tab.url || !/^https:\/\/([a-z0-9-]+\.)*redfin\.com\//i.test(tab.url)) {
     loadingBox.innerHTML = `
       <div style="color: #f87171; font-weight: 600;">⚠️ Not on a Redfin page</div>
       <p style="font-size: 10px; color: #94a3b8; margin-top: 4px;">Open a Redfin listing or search page and click this extension again.</p>
@@ -102,26 +138,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   // Request scraped data from content script
   try {
-    chrome.tabs.sendMessage(tab.id, { action: "SCRAPE_REDFIN" }, (response) => {
-      if (chrome.runtime.lastError || !response) {
-        chrome.scripting.executeScript({
-          target: { tabId: tab.id },
-          files: ["content.js"]
-        }, () => {
-          setTimeout(() => {
-            chrome.tabs.sendMessage(tab.id, { action: "SCRAPE_REDFIN" }, (resp2) => {
-              if (resp2 && resp2.success) {
-                handleResponse(resp2);
-              } else {
-                showError("Could not read property or search details from this page.");
-              }
-            });
-          }, 300);
-        });
-        return;
-      }
-      handleResponse(response);
-    });
+    handleResponse(await readRedfinTab(tab.id));
   } catch (err) {
     showError("Error connecting to page: " + err.message);
   }
@@ -451,6 +468,22 @@ document.addEventListener("DOMContentLoaded", async () => {
                          html.match(/(\d+)\s*(?:days?|d)\s+on\s+market/i);
             if (mDom && mDom[1]) l.dom = parseInt(mDom[1], 10);
           }
+          // 10. Listing Photo URLs (up to 8 high-res Redfin CDN URLs so Stage 1 skips extra HTML fetch)
+          const normHtml = html.replace(/\\\//g, '/');
+          const photoUrls = [];
+          const seenPhotoKeys = new Set();
+          const rfPhotoRe = /https:\/\/ssl\.cdn-redfin\.com\/photo\/(\d+)\/(\w+)\/(\d+)\/(?:genMid\.|genBcs\.|islphoto\.)?([A-Za-z0-9-]+_\d+(?:_\d+)?)\.(?:jpg|webp)/g;
+          let pm;
+          while ((pm = rfPhotoRe.exec(normHtml)) !== null && photoUrls.length < 8) {
+            const pKey = `${pm[1]}:${pm[4]}`;
+            if (seenPhotoKeys.has(pKey)) continue;
+            seenPhotoKeys.add(pKey);
+            photoUrls.push(`https://ssl.cdn-redfin.com/photo/${pm[1]}/bigphoto/${pm[3]}/${pm[4]}.jpg`);
+          }
+          if (photoUrls.length > 0) {
+            l.photo_urls = photoUrls;
+            if (!l.photo_url) l.photo_url = photoUrls[0];
+          }
         }
       } catch (e) {
         console.warn("Failed to enrich url", l.redfin_url, e);
@@ -499,8 +532,149 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
 
   function showError(msg) {
+    loadingBox.style.display = 'none';
     alertBox.className = "alert alert-error";
     alertBox.innerText = msg;
     alertBox.style.display = "block";
   }
+
+  // --- City-by-City Auto-Rotation Controls ---
+  const rotEnabled = document.getElementById("rotEnabled");
+  const rotFrequency = document.getElementById("rotFrequency");
+  const rotMode = document.getElementById("rotMode");
+  const rotTime1 = document.getElementById("rotTime1");
+  const rotTime2 = document.getElementById("rotTime2");
+  const rotSearchList = document.getElementById("rotSearchList");
+  const rotStatusMsg = document.getElementById("rotStatusMsg");
+  const btnAddRotation = document.getElementById("btnAddRotation");
+  const btnSaveSchedule = document.getElementById("btnSaveSchedule");
+  const btnRunRotationNow = document.getElementById("btnRunRotationNow");
+
+  function renderSavedSearches(cfg) {
+    if (!cfg) return;
+    if (rotEnabled) rotEnabled.checked = Boolean(cfg.enabled);
+    if (rotFrequency && cfg.frequency) rotFrequency.value = cfg.frequency;
+    if (rotMode && cfg.rotation_mode) rotMode.value = cfg.rotation_mode;
+    if (Array.isArray(cfg.run_times)) {
+      if (rotTime1 && cfg.run_times[0]) rotTime1.value = cfg.run_times[0];
+      if (rotTime2 && cfg.run_times[1]) rotTime2.value = cfg.run_times[1];
+    }
+    if (!rotSearchList) return;
+    const items = Array.isArray(cfg.searches) ? cfg.searches : [];
+    if (!items.length) {
+      rotSearchList.innerHTML = '<div style="color:#64748b;">No saved cities yet. Filter any Redfin city search and click "+ Add This Search".</div>';
+      return;
+    }
+    rotSearchList.innerHTML = items.map((s, idx) => `
+      <div style="display:flex; justify-content:space-between; align-items:center; padding:3px 5px; background:#0f172a; border-radius:4px; margin-bottom:4px;">
+        <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:250px;" title="${s.url}">
+          ${idx === (cfg.next_index || 0) % items.length ? '▶ ' : ''}${s.label}
+        </span>
+        <button data-del-id="${s.id}" style="background:none; border:none; color:#f87171; cursor:pointer; font-size:11px;">✕</button>
+      </div>
+    `).join('');
+    if (rotSearchList.querySelectorAll) {
+      rotSearchList.querySelectorAll('button[data-del-id]').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const id = btn.getAttribute('data-del-id');
+          try {
+            const r = await fetch(`http://localhost:8001/api/intake/saved-searches/${encodeURIComponent(id)}`, { method: 'DELETE' });
+            const d = await r.json();
+            if (d.config) renderSavedSearches(d.config);
+            chrome.runtime?.sendMessage?.({ action: 'SYNC_ROTATION_ALARMS' });
+          } catch {}
+        });
+      });
+    }
+  }
+
+  async function loadSavedSearchesUI() {
+    if (typeof fetch !== 'function') return;
+    try {
+      const r = await fetch("http://localhost:8001/api/intake/saved-searches");
+      if (!r.ok) return;
+      renderSavedSearches(await r.json());
+    } catch {}
+  }
+
+  if (btnAddRotation) {
+    btnAddRotation.addEventListener("click", async () => {
+      if (typeof fetch !== 'function') return;
+      const pageUrl = tab?.url || "";
+      if (!pageUrl.includes("redfin.com") || pageUrl.toLowerCase().includes("#userfeed")) {
+        if (rotStatusMsg) rotStatusMsg.innerText = "Open a filtered Redfin city/county search page first.";
+        return;
+      }
+      const mCity = pageUrl.match(/\/(?:city|county)\/\d+\/[A-Z]{2}\/([^/?#]+)/i);
+      const inferredLabel = mCity ? decodeURIComponent(mCity[1]).replace(/-/g, ' ') : (tab?.title || "Redfin City Search").replace(/\s*\|.*$/, '');
+      try {
+        const r = await fetch("http://localhost:8001/api/intake/saved-searches", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ label: inferredLabel, city: inferredLabel, url: pageUrl }),
+        });
+        const d = await r.json();
+        if (!r.ok) {
+          if (rotStatusMsg) rotStatusMsg.innerText = d.detail || "Could not add search.";
+          return;
+        }
+        renderSavedSearches(d.config);
+        chrome.runtime?.sendMessage?.({ action: 'SYNC_ROTATION_ALARMS' });
+        if (rotStatusMsg) rotStatusMsg.innerText = `Added "${inferredLabel}" to auto-rotation.`;
+      } catch {
+        if (rotStatusMsg) rotStatusMsg.innerText = "Backend offline on localhost:8001.";
+      }
+    });
+  }
+
+  if (btnSaveSchedule) {
+    btnSaveSchedule.addEventListener("click", async () => {
+      if (typeof fetch !== 'function') return;
+      try {
+        const r = await fetch("http://localhost:8001/api/intake/schedule", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            enabled: Boolean(rotEnabled?.checked),
+            frequency: rotFrequency?.value || "once",
+            rotation_mode: rotMode?.value || "next_city",
+            run_times: [rotTime1?.value || "07:30", rotTime2?.value || "13:30"],
+          }),
+        });
+        const d = await r.json();
+        if (d.config) renderSavedSearches(d.config);
+        chrome.runtime?.sendMessage?.({ action: 'SYNC_ROTATION_ALARMS' }, alarmRes => {
+          if (!rotStatusMsg) return;
+          if (alarmRes?.ok && alarmRes?.armed) {
+            rotStatusMsg.innerText = `Schedule armed ✓ (${(alarmRes.times || []).join(', ')})`;
+          } else if (alarmRes?.ok) {
+            rotStatusMsg.innerText = `Schedule saved (Paused).`;
+          } else {
+            rotStatusMsg.innerText = `Saved, but alarm failed: ${alarmRes?.error || 'Reload extension in chrome://extensions'}`;
+          }
+        });
+      } catch {
+        if (rotStatusMsg) rotStatusMsg.innerText = "Could not save schedule (backend offline?).";
+      }
+    });
+  }
+
+  if (btnRunRotationNow) {
+    btnRunRotationNow.addEventListener("click", () => {
+      if (rotStatusMsg) rotStatusMsg.innerText = "Running next city in background tab...";
+      chrome.runtime?.sendMessage?.({ action: 'RUN_ROTATION_NOW' }, res => {
+        if (rotStatusMsg) {
+          if (res?.status === 'success') {
+            const summary = (res.results || []).map(x => `${x.label}: ${x.scanned}`).join(', ');
+            rotStatusMsg.innerText = `Queued for Stage 1 -> Stage 2 (${summary})`;
+            loadSavedSearchesUI();
+          } else {
+            rotStatusMsg.innerText = res?.message || "Rotation run finished.";
+          }
+        }
+      });
+    });
+  }
+
+  loadSavedSearchesUI();
 });
