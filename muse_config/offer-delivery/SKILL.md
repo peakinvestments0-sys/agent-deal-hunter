@@ -33,7 +33,7 @@ Content-Type: application/json
   "agent_id": "<fixer_id>",
   "recipient_email": "<agent_email>",
   "subject": "Offer on <street_address>",
-  "html_content": "<Locked Pair 1 LOI email HTML>",
+  "html_content": "",
   "metadata": {
     "desk": "LAUREN",
     "template": "loi_offer",
@@ -42,8 +42,8 @@ Content-Type: application/json
   }
 }
 ```
-- The backend automatically attaches the Comp Report PDF, advances the card to `OFFER_SENT`, and returns `offer_heads_up_sms`:
-  > Hello [first name], it's Lauren. We just emailed over our offer on [street] at [offer]k cash as is with the comps attached. Let me know what the seller thinks when you get a chance to present it.
+- **Important:** Leave `html_content` blank (`""`) — the backend automatically generates the locked **Johnathan Roberts** LOI email HTML, attaches the Comp Report PDF, advances the card to `OFFER_SENT`, and returns `offer_heads_up_sms`:
+  > Just emailed the offer over on [street] at [offer]k cash as is with the comps attached. Let me know what the seller thinks.
 
 ## 3B. Path B — Dispatch Direct Contract Email (FAR/BAR PDF + Comp Report PDF)
 Call:
@@ -60,7 +60,7 @@ Content-Type: application/json
 }
 ```
 - The backend automatically runs Florida Parcel GIS lookup if needed, attaches both the filled 14-page FAR/BAR PDF and the Comp Report PDF, sends the Locked Pair 2 email, advances the card to `FARBAR_SENT`, and returns `farbar_heads_up_sms`:
-  > Hello [first name], it's Lauren. We just emailed over the contract and comps for [street] at [offer]k cash as is. Let me know what the seller thinks once you get a chance to present it.
+  > Just emailed the contract and comps over for [street] at [offer]k cash as is. Let me know what the seller thinks.
 
 ## 4. Send the Matching Heads-Up SMS
 Only after the email endpoint returns `"status": "success"`:

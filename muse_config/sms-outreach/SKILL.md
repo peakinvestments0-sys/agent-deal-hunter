@@ -12,31 +12,31 @@ Sent to `Ready_for_Outreach` leads via `POST /api/fixers/{fixer_id}/send-sms` (u
 > Hi [first name], this is Lauren. I've been looking at your [address] listing and it could be a good project for us. Anything I should know that isn't in the listing before I run my numbers?
 
 ### Step 2 — Follow Up (`FOLLOW_UP` / `VETTING_REPAIRS`)
-Generated automatically by `POST /api/fixers/{fixer_id}/inbound` based on what roof/AC details are already disclosed:
+Generated automatically by `POST /api/fixers/{fixer_id}/inbound` based on what roof/AC details are already disclosed (acknowledging named issues naturally, e.g. `Got it, roof and AC noted.` — and **automatically skipped to Step 3 `PENCIL_OUT`** if the agent already disclosed roof + AC and confirmed the rest is cosmetic):
 - Both roof and AC covered:
-  > Thanks, appreciate that. Any bigger issues like foundation, electrical or plumbing, or is the rest mostly cosmetic?
+  > [Ack] Any other major issues like foundation, electrical or plumbing, or is the rest mostly cosmetic?
 - Neither roof nor AC covered:
-  > Thanks, appreciate that. How old are the roof and AC, and any other major issues I should factor in?
+  > [Ack] How old are the roof and AC, and any other major issues I should factor in?
 - Roof covered, AC missing:
-  > Thanks, appreciate that. How old is the AC, and any other major issues I should factor in?
+  > [Ack] How old is the AC, and any other major issues I should factor in?
 - AC covered, roof missing:
-  > Thanks, appreciate that. How old is the roof, and any other major issues I should factor in?
+  > [Ack] How old is the roof, and any other major issues I should factor in?
 
 ### Step 3 — Pencil Out (`PENCIL_OUT`)
-Generated automatically by `POST /api/fixers/{fixer_id}/inbound`:
+Generated automatically by `POST /api/fixers/{fixer_id}/inbound` (acknowledging named issues like `Got it, panel noted.`):
 - If `agent_email` is on file:
-  > Thanks for the info, I'll pencil it out with what I have and get back to you with my offer. Is [agent_email] the best email to send it to?
+  > [Ack] I'll pencil it out and get my offer over. Is [agent_email] still the best email?
 - If `agent_email` is blank:
-  > Thanks for the info, I'll pencil it out with what I have and get back to you with my offer. What's the best email to send it to?
+  > [Ack] I'll pencil it out and get my offer over. What's the best email to send it to?
 
 ### Step 4 — Offer / Contract Heads-Up (`OFFER_SENT` / `FARBAR_SENT` / `CONTRACT_SENT`)
-Sent immediately after `offer-delivery` dispatches the email (loaded automatically into `suggested_reply`):
+Sent immediately after `offer-delivery` dispatches the email (no mid-thread re-introduction):
 - **LOI Offer Heads-Up (`OFFER_SENT`):**
-  > Hello [first name], it's Lauren. We just emailed over our offer on [street] at [offer]k cash as is with the comps attached. Let me know what the seller thinks when you get a chance to present it.
+  > Just emailed the offer over on [street] at [offer]k cash as is with the comps attached. Let me know what the seller thinks.
 - **Direct Contract + Comps Heads-Up (`FARBAR_SENT`):**
-  > Hello [first name], it's Lauren. We just emailed over the contract and comps for [street] at [offer]k cash as is. Let me know what the seller thinks once you get a chance to present it.
+  > Just emailed the contract and comps over for [street] at [offer]k cash as is. Let me know what the seller thinks.
 - **PandaDoc Final Contract Heads-Up (`CONTRACT_SENT`):**
-  > Hello [first name], it's Lauren. We just sent the contract for [street] over through PandaDoc for signature. Looking forward to getting this one closed with you.
+  > Just sent the contract for [street] over through PandaDoc for signature. Looking forward to getting this one closed with you.
 
 ---
 
@@ -47,8 +47,13 @@ Sent immediately after `offer-delivery` dispatches the email (loaded automatical
   > John's my partner, he handles the buying side. The offer in your email is from him, and he'll get a contract over once the seller accepts.
 - **"Are you an agent / represented":**
   > No, we're direct cash buyers and unrepresented, so you can write up the offer for us if the numbers work. Are the sellers flexible on price for a quick close?
+- **POF requested (3 short bubbles via `|||`):**
+  > Happy to send a POF, takes our bank about 3 days for a fresh one per property. ||| If the seller entertains it I'll request right away and make it contingent on POF. ||| Want me to shoot the offer to [agent_email]?
+- **Wholesaler inquiry (2 short bubbles via `|||`):**
+  > Nope, we're buyers. Flip, partner, or assign depending on workload. Cash close, commission protected. ||| [Followed by missing 5-majors question or email close question — never ends on dead air]
 - **Pushback on the number:**
-  > Fair, but it's based on repairs plus my margin, comps are in the email. Where would we need to be for the seller to look at it?
+  - After offer email sent: `Fair, it's based on the repairs needed and the comps in the email. Where would we need to be for the seller to look at it?`
+  - Before offer email sent: `Fair, our numbers are based on the repairs needed and local comps. Where would we need to be for the seller to look at it?`
 - **"Just send your offer":**
   > Sounds good, I'll get it over to you today. Is [agent_email] the best one?
   *(or `Sounds good, I'll get it over to you today. What's the best email to send it to?` if blank)*
@@ -65,7 +70,7 @@ Sent immediately after `offer-delivery` dispatches the email (loaded automatical
    - **Call request** (`call me`, `give me a call`, `let's talk on the phone`) → set status `Needs_Human` with reason `"Agent requested phone call"`. Send **no** reply.
    - **Complaint** → set status `Needs_Human` with reason `"Agent complaint"`. Send **no** reply.
    - **Counteroffer** (`seller wants $X`, `can you do $X`, `come up to $X`) → set status `Needs_Human` with reason `"Counteroffer received"`. Send **no** reply.
-   - **POF requested** → set status `Needs_Human` with reason `"Agent requested POF"`. Never invent or send POF yourself.
+   - *(Note: **POF requests** and **new email addresses** are NOT `Needs_Human` stops — process them through `/api/fixers/{fixer_id}/inbound`, which auto-saves any new email and returns the locked 3-day bank POF reply verbatim.)*
 2. **If agent confirms or provides an email address while in `PENCIL_OUT`:**
    - Save email via `POST /api/fixers/{fixer_id}/email` if new.
    - Hand off immediately to the `offer-delivery` skill.

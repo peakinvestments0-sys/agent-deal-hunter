@@ -17,7 +17,12 @@ from src.storage import data_manager
 from src.deal_calculator import calculate_buy_box, generate_setup_call_hud
 from src.sms_gateway import load_sms_settings, save_sms_settings, send_sms, test_sms_connection
 from src.email_sender import load_email_settings, save_email_settings, send_email, test_smtp_connection
-from src.comp_report_pdf import generate_comp_report_pdf, build_comp_report_filename
+from src.comp_report_pdf import (
+    generate_comp_report_pdf,
+    build_comp_report_filename,
+    generate_land_comp_report_pdf,
+    build_land_comp_report_filename,
+)
 from src.pandadoc_client import (
     load_pandadoc_settings, save_pandadoc_settings, 
     generate_loi_html, generate_farbar_html, generate_contract_pdf_bytes, 
@@ -37,7 +42,8 @@ from src.lauren_engine import (
 )
 from src.lana_engine import (
     load_lots, save_lots, calculate_residual_land_value,
-    lana_engine, load_build_costs, passes_infill_filters
+    lana_engine, load_build_costs, passes_infill_filters,
+    check_lana_sms_for_leak,
 )
 from src.lana_comps import run_lot_comps_underwriting
 from src.sdf_parser import (
@@ -457,60 +463,83 @@ async def handle_inbound_sms_webhook(request: Request):
     if not phone or not message:
         return {"status": "ignored", "reason": "No phone or text detected in webhook"}
 
-    # 1. Log to global inbox
+    # 0. Strict allowlist: drop short codes (< 10 digits) and unknown/personal senders
+    # so personal texts & 2FA codes are NEVER stored in Agent Deal Hunter.
+    digits_only = re.sub(r"\D", "", str(phone))
+    if len(digits_only) < 10:
+        return {"status": "ignored", "reason": "Short code dropped"}
+
+    clean_in_phone = digits_only[-10:]
+
+    matched_agent = None
+    try:
+        matched_agent = data_manager.find_agent_by_phone(clean_in_phone)
+    except Exception as e:
+        print(f"[Brooke Inbound Lookup Error] {e}")
+
+    fixers = []
+    matched_fixer = None
+    try:
+        fixers = load_fixers()
+        for f in fixers:
+            f_phone = re.sub(r"\D", "", f.get("agent_phone") or "")[-10:]
+            if f_phone and f_phone == clean_in_phone:
+                matched_fixer = f
+                break
+    except Exception as e:
+        print(f"[Lauren Inbound Lookup Error] {e}")
+
+    lots = []
+    matched_lot = None
+    try:
+        lots = load_lots()
+        for l in lots:
+            l_phone = re.sub(r"\D", "", l.get("agent_phone") or "")[-10:]
+            if l_phone and l_phone == clean_in_phone:
+                matched_lot = l
+                break
+    except Exception as e:
+        print(f"[Lana Inbound Lookup Error] {e}")
+
+    if not matched_agent and not matched_fixer and not matched_lot:
+        return {"status": "ignored", "reason": "Unknown sender dropped (not on Brooke, Lauren, or Lana desk)"}
+
+    # 1. Log matched agent/fixer/lot message to global inbox
     entry = data_manager.record_inbound_sms(phone=phone, message=message, raw_payload=body)
 
-    # 2. Check if sender matches one of Lauren's Redfin fixers
-    clean_in_phone = re.sub(r"\D", "", phone)[-10:]
-    if clean_in_phone:
+    # 2. Route to Lauren's Redfin fixer if matched
+    if matched_fixer:
         try:
-            fixers = load_fixers()
-            matched_fixer = None
-            for f in fixers:
-                f_phone = re.sub(r"\D", "", f.get("agent_phone") or "")[-10:]
-                if f_phone and f_phone == clean_in_phone:
-                    matched_fixer = f
-                    break
-
-            if matched_fixer:
-                matched_fixer.setdefault("messages", []).append({
-                    "direction": "INBOUND",
-                    "sender": matched_fixer.get("agent_name", "Agent"),
-                    "text": message,
-                    "timestamp": time.strftime("%Y-%m-%d %H:%M:%S")
-                })
-                matched_fixer["last_interaction"] = time.strftime("%Y-%m-%d %H:%M:%S")
-                eval_res = lauren_engine.evaluate_inbound(matched_fixer, message)
-                if eval_res and eval_res.get("reply_text"):
-                    matched_fixer["suggested_reply"] = eval_res.get("reply_text")
-                save_fixers(fixers)
+            matched_fixer.setdefault("messages", []).append({
+                "direction": "INBOUND",
+                "sender": matched_fixer.get("agent_name", "Agent"),
+                "text": message,
+                "timestamp": time.strftime("%Y-%m-%d %H:%M:%S")
+            })
+            matched_fixer["last_interaction"] = time.strftime("%Y-%m-%d %H:%M:%S")
+            eval_res = lauren_engine.evaluate_inbound(matched_fixer, message)
+            if eval_res and eval_res.get("reply_text"):
+                matched_fixer["suggested_reply"] = eval_res.get("reply_text")
+            save_fixers(fixers)
         except Exception as e:
             print(f"[Lauren Inbound Router Error] {e}")
 
-        # 3. Check if sender matches one of Lana's infill lots
+    # 3. Route to Lana's infill lot if matched
+    if matched_lot:
         try:
-            lots = load_lots()
-            matched_lot = None
-            for l in lots:
-                l_phone = re.sub(r"\D", "", l.get("agent_phone") or "")[-10:]
-                if l_phone and l_phone == clean_in_phone:
-                    matched_lot = l
-                    break
-
-            if matched_lot:
-                matched_lot.setdefault("messages", []).append({
-                    "direction": "INBOUND",
-                    "sender": matched_lot.get("agent_name", "Agent"),
-                    "text": message,
-                    "timestamp": time.strftime("%Y-%m-%d %H:%M:%S")
-                })
-                matched_lot["last_interaction"] = time.strftime("%Y-%m-%d %H:%M:%S")
-                eval_res = lana_engine.evaluate_inbound(matched_lot, message)
-                if eval_res and eval_res.get("reply_text"):
-                    matched_lot["suggested_reply"] = eval_res.get("reply_text")
-                    matched_lot["current_node"] = eval_res.get("node")
-                    matched_lot["status"] = eval_res.get("status", matched_lot.get("status"))
-                save_lots(lots)
+            matched_lot.setdefault("messages", []).append({
+                "direction": "INBOUND",
+                "sender": matched_lot.get("agent_name", "Agent"),
+                "text": message,
+                "timestamp": time.strftime("%Y-%m-%d %H:%M:%S")
+            })
+            matched_lot["last_interaction"] = time.strftime("%Y-%m-%d %H:%M:%S")
+            eval_res = lana_engine.evaluate_inbound(matched_lot, message)
+            if eval_res and eval_res.get("reply_text"):
+                matched_lot["suggested_reply"] = eval_res.get("reply_text")
+                matched_lot["current_node"] = eval_res.get("node")
+                matched_lot["status"] = eval_res.get("status", matched_lot.get("status"))
+            save_lots(lots)
         except Exception as e:
             print(f"[Lana Inbound Router Error] {e}")
 
@@ -521,31 +550,50 @@ def get_inbox_messages():
     inbound = data_manager.get_outreach_history(direction="INBOUND")
     unread = sum(a.get("unread_replies", 0) for a in data_manager.get_all_agents())
     fixers = load_fixers()
+    lots = load_lots()
     enriched = []
     for m in inbound:
         item = dict(m)
+        matched_any_desk = False
         aid = m.get("agent_id")
         if aid:
             ag = data_manager.get_agent(aid)
             if ag:
+                matched_any_desk = True
                 item["last_bot_suggestion"] = ag.get("last_bot_suggestion") or ""
                 item["last_bot_node"] = ag.get("last_bot_node") or ""
                 item["is_gold_deal"] = ag.get("is_gold_deal") or False
                 item["tier"] = ag.get("tier") or ""
 
-        # Check if matched to Lauren fixer
-        sender_clean = re.sub(r"\D", "", m.get("sender_phone") or "")[-10:]
+        digits_only = re.sub(r"\D", "", m.get("sender_phone") or "")
+        sender_clean = digits_only[-10:] if len(digits_only) >= 10 else ""
         if sender_clean:
             for f in fixers:
                 f_ph = re.sub(r"\D", "", f.get("agent_phone") or "")[-10:]
                 if f_ph and f_ph == sender_clean:
+                    matched_any_desk = True
                     item["is_fixer"] = True
+                    item["fixer_id"] = f.get("id", "")
                     item["fixer_address"] = f.get("address", "")
                     item["last_bot_suggestion"] = f.get("suggested_reply", "")
                     item["last_bot_node"] = f.get("current_node", "")
                     break
 
-        enriched.append(item)
+            for l in lots:
+                l_ph = re.sub(r"\D", "", l.get("agent_phone") or "")[-10:]
+                if l_ph and l_ph == sender_clean:
+                    matched_any_desk = True
+                    item["is_lana"] = True
+                    item["lot_id"] = l.get("id", "")
+                    item["lot_address"] = l.get("address", "")
+                    if not item.get("last_bot_suggestion"):
+                        item["last_bot_suggestion"] = l.get("suggested_reply", "")
+                    if not item.get("last_bot_node"):
+                        item["last_bot_node"] = l.get("current_node", "")
+                    break
+
+        if matched_any_desk:
+            enriched.append(item)
     return {
         "messages": enriched,
         "unread_count": unread
@@ -1260,11 +1308,29 @@ def send_email_endpoint(req: SendEmailRequest):
                 "content": pdf_bytes,
                 "mime_type": "application/pdf",
             }]
+            # Auto-generate locked Johnathan Roberts LOI email on the backend for Lauren LOI dispatches
+            # so Muse/API callers never improvise bullet-point copy or sign as Lauren.
+            if not meta.get("custom_html"):
+                locked_subj, locked_html = lauren_engine.generate_loi_offer_email(
+                    matched_fixer,
+                    offer_override=meta.get("offer_amount"),
+                )
+                req_subject = locked_subj
+                req_html = locked_html
+            else:
+                req_subject = req.subject
+                req_html = req.html_content
+        else:
+            req_subject = req.subject
+            req_html = req.html_content
+    else:
+        req_subject = req.subject
+        req_html = req.html_content
 
     kwargs = {
         "recipient_email": req.recipient_email,
-        "subject": req.subject,
-        "html_body": req.html_content,
+        "subject": req_subject,
+        "html_body": req_html,
         "agent_id": req.agent_id,
         "metadata": meta,
     }
@@ -1937,12 +2003,14 @@ def send_fixer_sms_endpoint(fixer_id: str, req: SendFixerSmsRequest):
     res = send_sms(phone=phone, message=msg, agent_id=fixer_id)
     
     if "messages" not in fixer: fixer["messages"] = []
-    fixer["messages"].append({
-        "timestamp": time.strftime("%Y-%m-%d %H:%M:%S"),
-        "direction": "OUTBOUND",
-        "sender": "Lauren",
-        "text": msg
-    })
+    sent_bubbles = (res.get("bubbles") if isinstance(res, dict) and res.get("bubbles") else [msg])
+    for b_text in sent_bubbles:
+        fixer["messages"].append({
+            "timestamp": time.strftime("%Y-%m-%d %H:%M:%S"),
+            "direction": "OUTBOUND",
+            "sender": "Lauren",
+            "text": b_text
+        })
     if fixer.get("status") not in ("OFFER_SENT", "FARBAR_SENT", "CONTRACT_SENT"):
         fixer["status"] = "OUTREACH_SENT"
     fixer["last_interaction"] = time.strftime("%Y-%m-%d %H:%M:%S")
@@ -1971,6 +2039,21 @@ def evaluate_fixer_inbound_endpoint(fixer_id: str, req: FixerInboundRequest):
         raise HTTPException(status_code=404, detail="Fixer listing not found")
     
     if "messages" not in fixer: fixer["messages"] = []
+    last_in = next((m for m in reversed(fixer["messages"]) if m.get("direction") == "INBOUND"), None)
+    already_evaluated = bool(
+        last_in
+        and (last_in.get("text") or "").strip() == (req.message or "").strip()
+        and (fixer.get("suggested_reply") is not None)
+    )
+    if already_evaluated:
+        eval_res = {
+            "action": "SUGGEST",
+            "reply_text": fixer.get("suggested_reply") or "",
+            "node": fixer.get("current_node") or "OPENING_HOOK",
+            "reason": "Returned already-evaluated webhook reply (idempotent).",
+        }
+        return {"status": "success", "eval": eval_res, "fixer": fixer}
+
     fixer["messages"].append({
         "timestamp": time.strftime("%Y-%m-%d %H:%M:%S"),
         "direction": "INBOUND",
@@ -2617,14 +2700,19 @@ def send_lana_sms_endpoint(lot_id: str, req: SendLotSmsRequest):
         raise HTTPException(status_code=400, detail="No agent phone on file for this lot")
     
     msg_to_send = req.message or lot.get("suggested_reply") or lana_engine.generate_opener_sms(lot)
+    is_safe, leak_reason = check_lana_sms_for_leak(msg_to_send)
+    if not is_safe:
+        raise HTTPException(status_code=400, detail=leak_reason)
     sms_res = send_sms(phone=phone, message=msg_to_send, agent_id=lot_id, metadata={"desk": "LANA"})
     
-    lot.setdefault("messages", []).append({
-        "direction": "OUTBOUND",
-        "sender": "Lana",
-        "text": msg_to_send,
-        "timestamp": time.strftime("%Y-%m-%d %H:%M:%S")
-    })
+    sent_bubbles = (sms_res.get("bubbles") if isinstance(sms_res, dict) and sms_res.get("bubbles") else [msg_to_send])
+    for b_text in sent_bubbles:
+        lot.setdefault("messages", []).append({
+            "direction": "OUTBOUND",
+            "sender": "Lana",
+            "text": b_text,
+            "timestamp": time.strftime("%Y-%m-%d %H:%M:%S")
+        })
     lot["last_outbound_date"] = time.strftime("%Y-%m-%d %H:%M:%S")
     if "offer" in msg_to_send.lower() or "loi" in msg_to_send.lower():
         lot["status"] = "LOI_OFFER_SENT"
@@ -2657,11 +2745,25 @@ def send_lana_loi_email_endpoint(lot_id: str, req: SendLotLoiEmailRequest):
         inspection_days=14,
         acceptance_days=3,
     )
+    comps_uw = lot.get("comps_underwriting") or {}
+    lot_comps = (uw.get("comps") if isinstance(uw.get("comps"), list) else []) or (
+        comps_uw.get("comps") if isinstance(comps_uw.get("comps"), list) else []
+    )
+    land_attachments = None
+    if len(lot_comps) > 0:
+        land_pdf_bytes = generate_land_comp_report_pdf(lot, overrides={"offer_amount": offer_val})
+        land_pdf_name = build_land_comp_report_filename(lot, overrides={"offer_amount": offer_val})
+        land_attachments = [{
+            "filename": land_pdf_name,
+            "content": land_pdf_bytes,
+            "mime_type": "application/pdf",
+        }]
     email_res = send_email(
         recipient_email=agent_email,
         subject=subject,
         html_body=html,
         agent_id=lot_id,
+        attachments=land_attachments,
         metadata={
             "desk": "LANA",
             "template": "lana_loi_offer",
@@ -2669,7 +2771,9 @@ def send_lana_loi_email_endpoint(lot_id: str, req: SendLotLoiEmailRequest):
             "offer_amount": offer_val,
             "close_days": close_days,
             "inspection_days": 14,
+            "acceptance_days": 3,
             "emd": 2500,
+            "comps_attached": len(lot_comps) > 0,
         },
     )
 
@@ -2719,8 +2823,11 @@ def send_lana_loi_sms_endpoint(lot_id: str, req: SendLotSmsRequest):
     if not phone:
         raise HTTPException(status_code=400, detail="No agent phone on file for LOI SMS dispatch")
         
-    close_days = req.close_days or int(lot.get("close_days") or 21)
+    close_days = req.close_days or int(lot.get("close_days") or 30)
     loi_text = req.message or lana_engine.generate_loi_sms(lot, close_days=close_days)
+    is_safe, leak_reason = check_lana_sms_for_leak(loi_text)
+    if not is_safe:
+        raise HTTPException(status_code=400, detail=leak_reason)
     sms_res = send_sms(phone=phone, message=loi_text, agent_id=lot_id, metadata={"desk": "LANA", "action": "LOI_SMS"})
     
     lot.setdefault("messages", []).append({
@@ -2744,7 +2851,24 @@ def evaluate_lana_inbound_endpoint(lot_id: str, req: LotInboundRequest):
     if not lot:
         raise HTTPException(status_code=404, detail="Lot not found")
     
-    lot.setdefault("messages", []).append({
+    lot.setdefault("messages", [])
+    last_in = next((m for m in reversed(lot["messages"]) if m.get("direction") == "INBOUND"), None)
+    already_evaluated = bool(
+        last_in
+        and (last_in.get("text") or "").strip() == (req.message or "").strip()
+        and (lot.get("suggested_reply") is not None)
+    )
+    if already_evaluated:
+        eval_res = {
+            "node": lot.get("current_node") or "DRAFT_PENDING_REVIEW",
+            "status": lot.get("status") or "QUALIFIED",
+            "reply_text": lot.get("suggested_reply") or "",
+            "suggested_reply": lot.get("suggested_reply") or "",
+            "action": "CACHED_WEBHOOK_EVAL",
+        }
+        return {"status": "success", "eval_result": eval_res, "lot": lot}
+
+    lot["messages"].append({
         "direction": "INBOUND",
         "sender": lot.get("agent_name", "Agent"),
         "text": req.message,
@@ -2755,6 +2879,8 @@ def evaluate_lana_inbound_endpoint(lot_id: str, req: LotInboundRequest):
     lot["suggested_reply"] = eval_res.get("reply_text")
     lot["current_node"] = eval_res.get("node")
     lot["status"] = eval_res.get("status", lot.get("status"))
+    if eval_res.get("needs_human_reason"):
+        lot["needs_human_reason"] = eval_res.get("needs_human_reason")
     lot["last_interaction"] = time.strftime("%Y-%m-%d %H:%M:%S")
     save_lots(lots)
     return {"status": "success", "eval_result": eval_res, "lot": lot}

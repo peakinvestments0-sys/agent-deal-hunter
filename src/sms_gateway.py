@@ -2,6 +2,7 @@ import os
 import re
 import json
 import time
+import random
 import requests
 from requests.auth import HTTPBasicAuth
 from typing import Dict, Any
@@ -97,6 +98,19 @@ def strip_hyphens_for_sms(text: str) -> str:
 
 sanitize_sms_no_underlines_no_hyphens = strip_hyphens_for_sms
 
+
+def split_sms_bubbles(message: str) -> list:
+    """Split a compound SMS on '|||' into clean, hyphen-free human bubbles."""
+    if not message:
+        return []
+    raw_parts = str(message).split("|||")
+    bubbles = []
+    for part in raw_parts:
+        cleaned = strip_hyphens_for_sms(part)
+        if cleaned:
+            bubbles.append(cleaned)
+    return bubbles
+
 def load_sms_settings() -> Dict[str, Any]:
     defaults = {
         "mode": "cloud",
@@ -153,40 +167,55 @@ def send_sms(phone: str, message: str, agent_id: str = "", metadata: Dict[str, A
     if not phone_e164:
         return {"status": "error", "message": "Invalid recipient phone number."}
 
-    clean_message = strip_hyphens_for_sms(message)
+    bubbles = split_sms_bubbles(message)
+    if not bubbles:
+        return {"status": "error", "message": "Empty SMS message."}
 
     target_url = "https://api.sms-gate.app/3rdparty/v1/messages" if mode == "cloud" else f"{base_url}/3rdparty/v1/messages"
-
-    payload = {
-        "textMessage": {
-            "text": clean_message
-        },
-        "phoneNumbers": [phone_e164],
-        "simNumber": sim_number,
-        "priority": 100
-    }
-
     headers = {"Content-Type": "application/json"}
     auth = HTTPBasicAuth(username, password) if username or password else None
 
     try:
-        resp = requests.post(target_url, json=payload, headers=headers, auth=auth, timeout=12)
-        resp_data = resp.json() if resp.status_code in [200, 201, 202] else {"text": resp.text}
-
         from src.storage import data_manager
-        log_entry = {
-            "timestamp": time.strftime("%Y-%m-%d %H:%M:%S"),
-            "channel": "SMS",
-            "direction": "OUTBOUND",
-            "agent_id": agent_id,
-            "recipient_phone": phone_e164,
-            "message": message,
-            "status": "SENT" if resp.status_code in [200, 201, 202] else "FAILED",
-            "status_code": resp.status_code,
-            "response": resp_data,
-            "metadata": metadata or {}
-        }
-        data_manager.log_outreach(log_entry)
+        last_resp_data = None
+        for idx, bubble_text in enumerate(bubbles):
+            if idx > 0:
+                time.sleep(random.uniform(2.0, 4.0))
+
+            payload = {
+                "textMessage": {
+                    "text": bubble_text
+                },
+                "phoneNumbers": [phone_e164],
+                "simNumber": sim_number,
+                "priority": 100
+            }
+
+            resp = requests.post(target_url, json=payload, headers=headers, auth=auth, timeout=12)
+            resp_data = resp.json() if resp.status_code in [200, 201, 202] else {"text": resp.text}
+            last_resp_data = resp_data
+
+            log_entry = {
+                "timestamp": time.strftime("%Y-%m-%d %H:%M:%S"),
+                "channel": "SMS",
+                "direction": "OUTBOUND",
+                "agent_id": agent_id,
+                "recipient_phone": phone_e164,
+                "message": bubble_text,
+                "status": "SENT" if resp.status_code in [200, 201, 202] else "FAILED",
+                "status_code": resp.status_code,
+                "response": resp_data,
+                "metadata": metadata or {}
+            }
+            data_manager.log_outreach(log_entry)
+
+            if resp.status_code not in [200, 201, 202]:
+                return {
+                    "status": "error",
+                    "message": f"SMS Gateway returned HTTP {resp.status_code} on bubble {idx + 1}/{len(bubbles)}: {resp.text}",
+                    "url": target_url,
+                    "bubbles_sent": idx,
+                }
 
         if agent_id:
             data_manager.update_agent_state(agent_id, {
@@ -195,18 +224,13 @@ def send_sms(phone: str, message: str, agent_id: str = "", metadata: Dict[str, A
                 "pipeline_stage": "Contacted"
             })
 
-        if resp.status_code not in [200, 201, 202]:
-            return {
-                "status": "error",
-                "message": f"SMS Gateway returned HTTP {resp.status_code}: {resp.text}",
-                "url": target_url
-            }
-
         return {
             "status": "success",
             "message": "SMS dispatched successfully through your Android Gateway!",
             "phone": phone_e164,
-            "gateway_response": resp_data
+            "bubbles_sent": len(bubbles),
+            "bubbles": bubbles,
+            "gateway_response": last_resp_data
         }
     except requests.exceptions.RequestException as e:
         return {

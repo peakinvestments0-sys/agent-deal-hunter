@@ -4,26 +4,28 @@
   "builder_partner": "Johnathan Roberts",
   "company_name": "Peak Investments / Builder Network",
   "default_close_days": 30,
+  "default_acceptance_days": 3,
   "openers": {
-    "direct_offer_default": "Hello {agent_name}, this is Lana. I like your listing on {street} and ran the numbers. I can be at ${offer} cash as is with $2,500 EMD, a 14 day inspection, and a 30 day close. Your commission is protected. If your seller is open, I'll send a contract over.",
-    "direct_offer_short": "Hi {agent_name}, Lana here. I'm interested in {street} and can be at ${offer} cash with a {close_days} day close. Does that work for your seller? I can get a contract over right away."
+    "direct_offer_default": "Hi {agent_name}, Lana here. I'm interested in {street} and can do {offer_k} cash as is with a {close_days} day close. Would your seller look at that?",
+    "direct_offer_short": "Hi {agent_name}, Lana here. I'm interested in {street} and can do {offer_k} cash as is with a {close_days} day close. Would your seller look at that?"
   },
   "offers": {
-    "sms_loi_summary": "Here are the offer terms for {address}: ${offer} cash, $2,500 EMD, 14 day inspection, {close_days} day close. Listing commission is protected and proof of funds is verified, so let me know if it works to open escrow. Lana",
-    "email_loi_subject": "Offer on {street}"
+    "sms_loi_summary": "Here are the offer terms for {street}: {offer_k} cash as is, $2,500 EMD, 14 day inspection, {close_days} day close, good for 3 days. Your commission is protected. Let me know what the seller thinks.",
+    "email_loi_subject": "Offer on {street}",
+    "loi_heads_up_sms": "Just emailed the offer over on {street} at {offer_k} cash as is with the comps attached. Let me know what the seller thinks."
   },
   "objections": {
-    "OBJECTION_PRICE_FIRM": "I respect where your seller wants to be. My client is an active infill builder, so our numbers follow current build costs and resale comps. We can move fast at ${offer} cash with no financing contingencies, and the offer is good for 5 business days.",
-    "OBJECTION_COUNTER_OFFER": "I talked it over with my client and we have a little room to bridge the gap. We can come up to ${counter_offer} cash with the same {close_days} day close. Would that get it across the finish line for your seller?",
-    "OBJECTION_OTHER_INTEREST": "Understood, that makes sense. A lot of retail buyers are struggling to get construction loans right now. If your current buyer stalls on financing or feasibility, we can step in at ${offer} cash with a {close_days} day close, good for 5 business days.",
-    "OBJECTION_WHY_SO_LOW": "Here's how we got there. Similar vacant lots in this area have been closing around ${land_comp_value}, which puts our max cash basis at ${max_payable}, and we opened at ${offer}. Would it help if I sent the full offer?",
+    "OBJECTION_PRICE_FIRM": "I respect where your seller wants to be. We have to leave room to build, so we can be at {offer_k} cash with a {close_days} day close, good for 3 days.",
+    "OBJECTION_COUNTER_OFFER": "",
+    "OBJECTION_OTHER_INTEREST": "Makes sense. If that buyer stalls on financing or feasibility, we can step in at {offer_k} cash with a {close_days} day close, good for 3 days.",
+    "OBJECTION_WHY_SO_LOW": "Fair question. Lots like this tend to trade under list, and I have to leave room to build. Want me to email the written offer so you can present it?",
     "OBJECTION_CLIENT_REAL": "Yes, absolutely. My client is a local residential builder actively pouring foundations and finishing spec single family homes nearby, with verified cash proof of funds and no lender red tape. I'm happy to send a contract or written offer by text or email.",
     "OBJECTION_SEND_LOI": "Sounds good. Would you rather get the offer here by text or in your email?",
     "OBJECTION_IDENTITY": "Hi {agent_name}, this is Lana with Peak Investments. We partner with local home builders to acquire buildable infill lots for spec new construction."
   },
   "followups": {
-    "friday_sequence": "Hi {agent_name}, is {street} still available? Would your client take another look at ${offer}?",
-    "end_of_month_blitz": "Hi {agent_name}, any update on {street}? Would your client reconsider ${offer} cash so we can close it out this month?",
+    "friday_sequence": "Hi {agent_name}, is {street} still available? Would your client take another look at {offer_k}?",
+    "end_of_month_blitz": "Hi {agent_name}, any update on {street}? Would your client reconsider {offer_k} cash so we can close it out this month?",
     "agent_consolidation": "Hi {agent_name}, this is Lana. I'm interested in your listings on {streets} and I've run the numbers. I can be at ${total_offer} cash with a {close_days} day close for the package, and if your clients are open I'll get contracts over."
   }
 }

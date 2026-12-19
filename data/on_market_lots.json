@@ -13,14 +13,14 @@
     "zoning": "Residential",
     "agent_name": "John Roberts",
     "agent_phone": "4075042503",
-    "agent_email": "ddealrei@gmail.com",
+    "agent_email": "vacantlots407@gmail.com",
     "brokerage": "407 Flips",
     "remarks": "TEST LOT - FAKE - DO NOT SEND TO REAL AGENT. Test contact only.",
     "redfin_url": "",
     "photo_url": "",
     "neighborhood_code": null,
     "market_area": null,
-    "close_days": 21,
+    "close_days": 30,
     "qualifies_infill": true,
     "filter_notes": [],
     "underwriting": {
@@ -47,39 +47,83 @@
       "spread_deficit": 0.0,
       "can_send_loi": true,
       "passes_send_rule": true,
-      "math_explanation": "Finished New-Build ($459,750) - Build Structure Cost ($330,000 @ $165/sqft for 2,000 sqft) - 18% Builder Margin ($82,755) - Holding/Closing Fees ($18,390) = Max Allowable Land Value: $70,000. Offer: $60,000 (PASSES)."
+      "math_explanation": "Finished New-Build ($459,750) - Build Structure Cost ($330,000 @ $165/sqft for 2,000 sqft) - 18% Builder Margin ($82,755) - Holding/Closing Fees ($18,390) = Max Allowable Land Value: $70,000. Offer: $60,000 (PASSES).",
+      "comps": [
+        {
+          "address": "118 Oak Infill Way",
+          "sold_price": 62000,
+          "sold_date": "2026-10-12",
+          "distance_miles": 0.28,
+          "lot_sqft": 8500,
+          "lot_acres": 0.2,
+          "price_per_sqft": 7.29
+        },
+        {
+          "address": "204 Pine Parcel Dr",
+          "sold_price": 65000,
+          "sold_date": "2026-09-05",
+          "distance_miles": 0.44,
+          "lot_sqft": 9100,
+          "lot_acres": 0.21,
+          "price_per_sqft": 7.14
+        },
+        {
+          "address": "315 Cedar Lot Ave",
+          "sold_price": 58500,
+          "sold_date": "2026-08-19",
+          "distance_miles": 0.51,
+          "lot_sqft": 8200,
+          "lot_acres": 0.19,
+          "price_per_sqft": 7.13
+        }
+      ]
     },
-    "current_node": "DRAFT_PENDING_REVIEW",
-    "status": "OFFER_SENT",
+    "current_node": "LANA_SEND_LOI",
+    "status": "LOI_SENT",
     "created_at": "2026-11-30 18:23:46",
     "messages": [
       {
         "direction": "OUTBOUND",
         "sender": "Lana",
-        "text": "Hi John, my name is Lana. I'm interested in your listing on 123 Test Lot. I reviewed the numbers. I'll be at $60,000 cash with a 21 day close. If this is something your client is interested in, let me know and I can get a contract sent over.",
-        "timestamp": "2026-12-01 08:30:41"
+        "text": "Hi John, Lana here. I'm interested in 123 Test Lot St and can do 60k cash as is with a 30 day close. Would your seller look at that?",
+        "timestamp": "2026-12-18 21:29:19"
+      },
+      {
+        "direction": "INBOUND",
+        "sender": "John Roberts",
+        "text": "He might look at it, he won't take lowballs though. Are you the buyer or a wholesaler?",
+        "timestamp": "2026-12-18 21:37:54"
       },
       {
         "direction": "OUTBOUND",
         "sender": "Lana",
-        "text": "Hi John, Lana here. Just emailed our formal written LOI at $60,000 cash for 123 Test Lot St with full commission protected. Valid for 5 business days. Please let me know once reviewed!",
-        "timestamp": "2026-12-01 08:30:47"
+        "text": "We're direct cash buyers, we flip, partner with other investors, or assign depending on how many projects we have going at the time. Either way we close cash and your commission is protected. Want me to email the written offer over?",
+        "timestamp": "2026-12-18 21:40:10"
+      },
+      {
+        "direction": "INBOUND",
+        "sender": "John Roberts",
+        "text": "thats fine send it over its all cash right?",
+        "timestamp": "2026-12-18 21:52:59"
       },
       {
         "direction": "OUTBOUND",
         "sender": "Lana",
-        "text": "Hello John, this is Lana. I like your listing on 123 Test Lot and ran the numbers. I can be at $60,000 cash as is with $2,500 EMD, a 14 day inspection, and a 30 day close. Your commission is protected. If your seller is open, I'll send a contract over.",
-        "timestamp": "2026-12-17 11:10:27"
+        "text": "Yes, all cash. Sending it over to vacantlots407@gmail.com now.",
+        "timestamp": "2026-12-18 21:55:41"
       },
       {
         "direction": "OUTBOUND",
         "sender": "Lana",
-        "text": "Hello John, it's Lana. We just emailed over a written offer on 123 Test Lot St at 60k cash as is for the seller to review. Let me know what they think once you get a chance to present it.",
-        "timestamp": "2026-12-17 11:12:13"
+        "text": "Just emailed the offer over on 123 Test Lot St at 60k cash as is with the comps attached. Let me know what the seller thinks.",
+        "timestamp": "2026-12-18 21:56:54"
       }
     ],
-    "last_outbound_date": "2026-12-17 11:12:13",
+    "last_outbound_date": "2026-12-18 21:56:54",
     "loi_sent": true,
-    "locked": true
+    "locked": true,
+    "last_interaction": "2026-12-18 21:52:59",
+    "suggested_reply": "Yes, all cash. Sending it over to vacantlots407@gmail.com now.",
+    "needs_human_reason": ""
   }
 ]

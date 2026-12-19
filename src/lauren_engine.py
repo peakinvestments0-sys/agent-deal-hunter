@@ -17,6 +17,7 @@ import re
 import json
 import time
 import random
+from decimal import Decimal, ROUND_HALF_UP
 from datetime import datetime, timedelta
 from typing import Dict, Any, Optional, List, Tuple
 
@@ -44,8 +45,11 @@ DISCLOSED_ITEM_PATTERNS = {
     "water_heater": re.compile(r"\b(?:water\s*heater|hot\s*water\s*heater|tankless)\b", re.IGNORECASE),
     "windows": re.compile(r"\b(?:windows?|impact\s*glass)\b", re.IGNORECASE),
     "plumbing": re.compile(r"\b(?:plumbing|re-?pip(?:e|ed|ing)|cast\s*iron|polybutylene|sewer|drain\s*lines?)\b", re.IGNORECASE),
-    "electrical": re.compile(r"\b(?:electrical|breaker\s*panel|main\s*panel|200[- ]?amp|rewir(?:e|ed|ing)|fuse\s*box)\b", re.IGNORECASE),
+    "electrical": re.compile(r"\b(?:electrical|breaker\s*panel|main\s*panel|panel|200[- ]?amp|rewir(?:e|ed|ing)|fuse\s*box)\b", re.IGNORECASE),
+    "foundation": re.compile(r"\b(?:foundation|structural|settling|cracks?\s+in\s+(?:the\s+)?(?:slab|foundation)|slab\s+issue|sinkhole)\b", re.IGNORECASE),
 }
+
+FIVE_MAJORS = ("roof", "ac", "plumbing", "electrical", "foundation")
 
 
 def extract_disclosed_items(remarks: Optional[str]) -> set:
@@ -79,7 +83,7 @@ def format_street_address(addr: Optional[str]) -> str:
 
 
 def format_short_k(val: Optional[float]) -> str:
-    """Format a dollar number in short SMS k form with no $ or commas (e.g. 210k, 99.6k, 87.5k)."""
+    """Format a dollar number in short SMS k form with half-up rounding (e.g. 203850 -> 203.9k, 60000 -> 60k)."""
     if val is None:
         return "0k"
     try:
@@ -89,9 +93,9 @@ def format_short_k(val: Optional[float]) -> str:
     if num <= 0:
         return "0k"
     if num < 1000:
-        return str(int(round(num)))
-    k = round(num / 1000.0, 1)
-    text = f"{k:.1f}".rstrip("0").rstrip(".")
+        return str(int(Decimal(str(num)).quantize(Decimal("1"), rounding=ROUND_HALF_UP)))
+    k_dec = (Decimal(str(num)) / Decimal("1000")).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP)
+    text = format(k_dec, "f").rstrip("0").rstrip(".")
     return f"{text}k"
 
 
@@ -414,13 +418,56 @@ class LaurenEngine:
         )
         return sanitize_sms_no_hyphens(full_text)
 
-    def generate_offer_heads_up_sms(self, fixer: Dict[str, Any], offer_override: Optional[float] = None) -> str:
+    def generate_loi_offer_email(
+        self,
+        fixer: Dict[str, Any],
+        offer_override: Optional[float] = None,
+        inspection_days: int = 7,
+        closing_timeline: str = "21 days or sooner",
+        acceptance_days: int = 2,
+    ) -> Tuple[str, str]:
         """
-        Locked Pair 1 — LOI Offer Heads-Up SMS, loaded into the card SMS box
-        after the LOI email goes out (never auto-sent on UI click).
+        Locked Pair 1 — Lauren LOI Offer Email (+ Comp Report PDF), signed by Johnathan Roberts.
+        Returns (subject, html_body).
         """
         raw_agent_name = (fixer.get("agent_name") or "there").strip()
-        agent_first = raw_agent_name.split()[0] if raw_agent_name else "there"
+        agent_first = raw_agent_name.split()[0].title() if raw_agent_name else "there"
+        street = format_street_address(fixer.get("address") or "the property")
+
+        uw = fixer.get("underwriting") or {}
+        arv_uw = fixer.get("arv_underwriting") or {}
+        sqft = float(fixer.get("sqft") or uw.get("sqft") or 1200.0)
+
+        arv_val = float(uw.get("arv") or fixer.get("effective_arv") or fixer.get("redfin_estimate") or 0.0)
+        repairs_val = float(uw.get("total_rehab") or arv_uw.get("total_rehab") or (sqft * 40.0))
+        if offer_override is not None and float(offer_override) > 0:
+            offer_val = float(offer_override)
+        else:
+            offer_val = float(uw.get("offer_price") or uw.get("dispo_target") or 0.0)
+
+        insp = int(inspection_days or 7)
+        close_str = str(closing_timeline or "21 days or sooner").strip() or "21 days or sooner"
+        acc = int(acceptance_days or 2)
+
+        subject = f"Offer on {street}"
+        html_body = (
+            f"<p>Hello {agent_first},</p>\n"
+            f"<p>Thanks for chatting with Lauren about {street}. I put together a cash offer for you to share with the seller.</p>\n"
+            f"<p>I'm at ${offer_val:,.0f} cash, as is, based on renovated comps around ${arv_val:,.0f} and roughly ${repairs_val:,.0f} in repairs. The comp report is attached.</p>\n"
+            f"<p>It's 1% EMD, {insp} day inspection, and closing in {close_str}. I cover closing costs, and since I'm unrepresented you keep both sides and the full commission. The offer is open for {acc} days.</p>\n"
+            "<p>Let me know what the seller thinks, and if it works I'll get a contract right over.</p>\n"
+            "<p>Thanks,<br>\n"
+            "Johnathan Roberts<br>\n"
+            "john@407flips.com<br>\n"
+            "(407) 815-5043<br>\n"
+            "407flips.com</p>"
+        )
+        return subject, html_body
+
+    def generate_offer_heads_up_sms(self, fixer: Dict[str, Any], offer_override: Optional[float] = None) -> str:
+        """
+        Locked Pair 1 — LOI Offer Heads-Up SMS (no mid-thread re-intro).
+        """
         street = format_street_address(fixer.get("address") or "the property")
 
         uw = fixer.get("underwriting") or {}
@@ -430,9 +477,8 @@ class LaurenEngine:
             offer_val = float(uw.get("offer_price") or uw.get("dispo_target") or 0.0)
 
         sms_text = (
-            f"Hello {agent_first}, it's Lauren. We just emailed over our offer on {street} "
-            f"at {format_short_k(offer_val)} cash as is with the comps attached. "
-            "Let me know what the seller thinks when you get a chance to present it."
+            f"Just emailed the offer over on {street} at {format_short_k(offer_val)} cash as is "
+            "with the comps attached. Let me know what the seller thinks."
         )
         return sanitize_sms_no_hyphens(sms_text)
 
@@ -484,11 +530,8 @@ class LaurenEngine:
 
     def generate_farbar_heads_up_sms(self, fixer: Dict[str, Any], offer_override: Optional[float] = None) -> str:
         """
-        Locked Pair 2 — Contract Offer Heads-Up SMS, loaded into the card SMS box
-        after the FAR/BAR + Comps email goes out (never auto-sent on UI click).
+        Locked Pair 2 — Contract Offer Heads-Up SMS (no mid-thread re-intro).
         """
-        raw_agent_name = (fixer.get("agent_name") or "there").strip()
-        agent_first = raw_agent_name.split()[0] if raw_agent_name else "there"
         street = format_street_address(fixer.get("address") or "the property")
 
         uw = fixer.get("underwriting") or {}
@@ -498,33 +541,26 @@ class LaurenEngine:
             offer_val = float(uw.get("offer_price") or uw.get("dispo_target") or 0.0)
 
         sms_text = (
-            f"Hello {agent_first}, it's Lauren. We just emailed over the contract and comps for {street} "
-            f"at {format_short_k(offer_val)} cash as is. "
-            "Let me know what the seller thinks once you get a chance to present it."
+            f"Just emailed the contract and comps over for {street} at {format_short_k(offer_val)} cash as is. "
+            "Let me know what the seller thinks."
         )
         return sanitize_sms_no_hyphens(sms_text)
 
     def generate_pandadoc_heads_up_sms(self, fixer: Dict[str, Any]) -> str:
         """
-        Locked Pair 3 — PandaDoc Final Contract Heads-Up SMS, loaded into the card SMS box
-        after the final PandaDoc e-sign contract is dispatched.
+        Locked Pair 3 — PandaDoc Final Contract Heads-Up SMS (no mid-thread re-intro).
         """
-        raw_agent_name = (fixer.get("agent_name") or "there").strip()
-        agent_first = raw_agent_name.split()[0] if raw_agent_name else "there"
         street = format_street_address(fixer.get("address") or "the property")
 
         sms_text = (
-            f"Hello {agent_first}, it's Lauren. We just sent the contract for {street} "
-            "over through PandaDoc for signature. Looking forward to getting this one closed with you."
+            f"Just sent the contract for {street} over through PandaDoc for signature. "
+            "Looking forward to getting this one closed with you."
         )
         return sanitize_sms_no_hyphens(sms_text)
 
     def generate_loi_sms(self, fixer: Dict[str, Any]) -> str:
         """
-        Locked-in LOI SMS template (John 2026-11-30):
-        "Hi {First}, ran the numbers on {Street}. Comps {ARV}k renovated, {Tier} {Rehab}k,
-        puts me at {Offer}k cash as is. 1% EMD, 5 day inspection, 3 day expiry, I pay closing.
-        You keep both sides, full commission. Can you present it? John, 407 Flips"
+        Locked-in LOI SMS template (synced to FAR/BAR master: 1% EMD, 7 day inspection, 21 day close, 2 day expiry).
         """
         raw_agent_name = (fixer.get("agent_name") or "there").strip()
         agent_first = raw_agent_name.split()[0] if raw_agent_name else "there"
@@ -720,60 +756,95 @@ class LaurenEngine:
         fixer["underwriting"] = calc
         return calc
 
+    def _acknowledge_reported_issues(self, message: str, default_ack: str = "Thanks for letting me know.") -> str:
+        """Acknowledge the specific mechanical/major items the agent just named so replies sound human."""
+        found = extract_disclosed_items(message)
+        labels = []
+        if "roof" in found:
+            labels.append("roof")
+        if "ac" in found:
+            labels.append("AC")
+        if "electrical" in found:
+            labels.append("panel" if re.search(r"\bpanel\b", message or "", re.IGNORECASE) else "electrical")
+        if "plumbing" in found:
+            labels.append("plumbing")
+        if re.search(r"\bfoundation\b|\bstructural\b", message or "", re.IGNORECASE):
+            labels.append("foundation")
+        if "water_heater" in found:
+            labels.append("water heater")
+
+        if not labels:
+            return default_ack
+        if len(labels) == 1:
+            return f"Got {labels[0]}."
+        if len(labels) == 2:
+            return f"Got {labels[0]} and {labels[1]}."
+        # No-echoing rule: never parrot back a 3-5 item list
+        return "Got it, thanks for the details."
+
+    def _agent_already_cleared_rest(self, message: str) -> bool:
+        """Return True if the agent already volunteered that the rest of the home is cosmetic/fine."""
+        clean = (message or "").lower()
+        return bool(re.search(
+            r"\b(other than that|rest is (?:mostly |just |all )?cosmetic|all cosmetic|just cosmetic|"
+            r"needs cosmetic|otherwise (?:fine|good|ok|okay|solid)|nothing else|everything else is (?:fine|good|ok|okay))\b",
+            clean,
+        ))
+
+    def _missing_five_majors(self, fixer: Dict[str, Any], message: str = "") -> List[str]:
+        """Return which of the 5 majors (roof, ac, plumbing, electrical, foundation) are still undisclosed."""
+        combined = " ".join([
+            str(fixer.get("remarks") or ""),
+            str(fixer.get("repair_notes") or ""),
+            str(message or ""),
+            " ".join(str(m.get("text") or "") for m in fixer.get("messages", []) if m.get("direction") == "INBOUND"),
+        ])
+        disclosed = extract_disclosed_items(combined)
+        return [m for m in FIVE_MAJORS if m not in disclosed]
+
     def _build_followup_reply(self, fixer: Dict[str, Any], message: str) -> str:
         """
-        Locked Step 2 Follow-up (2026-12-13) — adapts to what is still missing
-        across listing remarks, prior inbound messages, and the current reply:
-        - Both roof and AC covered -> major issues beyond that / mostly cosmetic
-        - Neither covered -> How old are the roof and AC?
-        - Only roof covered (AC missing) -> How old is the AC?
-        - Only AC covered (roof missing) -> How old is the roof?
+        Step 2 Follow-up (5 Majors Rule: Roof, AC, Plumbing, Electrical, Foundation).
+        Always asks about the remaining undisclosed majors ONCE, acknowledging what was just shared.
         """
-        combined_sources = " ".join([
-            str(fixer.get("remarks") or ""),
-            str(message or ""),
-            " ".join(
-                str(m.get("text") or "")
-                for m in fixer.get("messages", [])
-                if m.get("direction") == "INBOUND"
-            ),
-        ])
-        disclosed = extract_disclosed_items(combined_sources)
-        roof_known = "roof" in disclosed
-        ac_known = "ac" in disclosed
+        missing = self._missing_five_majors(fixer, message)
+        ack = self._acknowledge_reported_issues(message, default_ack="Thanks for letting me know.")
+
+        roof_known = "roof" not in missing
+        ac_known = "ac" not in missing
+        other_missing = [m for m in ("foundation", "electrical", "plumbing") if m in missing]
 
         if roof_known and ac_known:
-            return (
-                "Thanks, appreciate that. Any bigger issues like foundation, electrical or plumbing, "
-                "or is the rest mostly cosmetic?"
-            )
+            if other_missing:
+                if len(other_missing) == 1:
+                    others_str = other_missing[0]
+                elif len(other_missing) == 2:
+                    others_str = f"{other_missing[0]} or {other_missing[1]}"
+                else:
+                    others_str = f"{other_missing[0]}, {other_missing[1]} or {other_missing[2]}"
+                return f"{ack} Any issues with {others_str}?"
+            return f"{ack} Any other major issues I should factor in?"
         if not roof_known and not ac_known:
-            return "Thanks, appreciate that. How old are the roof and AC, and any other major issues I should factor in?"
+            return f"{ack} How old are the roof and AC, and any issues with foundation, electrical or plumbing?"
         if roof_known and not ac_known:
-            return "Thanks, appreciate that. How old is the AC, and any other major issues I should factor in?"
-        return "Thanks, appreciate that. How old is the roof, and any other major issues I should factor in?"
+            return f"{ack} How old is the AC, and any issues with foundation, electrical or plumbing?"
+        return f"{ack} How old is the roof, and any issues with foundation, electrical or plumbing?"
 
-    def _build_pencil_out_reply(self, fixer: Dict[str, Any]) -> str:
+    def _build_pencil_out_reply(self, fixer: Dict[str, Any], message: str = "") -> str:
         """
-        Locked Step 3 Pencil-it-out + confirm actual agent email (never a placeholder).
+        Step 3 Pencil-it-out + confirm actual agent email (tight <= 120 char bubble).
         """
+        ack = self._acknowledge_reported_issues(message, default_ack="Got it.")
         agent_email = (fixer.get("agent_email") or "").strip()
         if agent_email:
-            return (
-                "Thanks for the info, I'll pencil it out with what I have and get back to you with my offer. "
-                f"Is {agent_email} the best email to send it to?"
-            )
-        return (
-            "Thanks for the info, I'll pencil it out with what I have and get back to you with my offer. "
-            "What's the best email to send it to?"
-        )
+            return f"{ack} I'll pencil it out and send an offer. Is {agent_email} still best?"
+        return f"{ack} I'll pencil it out and send an offer. What's the best email?"
 
     def evaluate_inbound(self, fixer: Dict[str, Any], message: str) -> Dict[str, Any]:
         """
-        Processes an agent reply through Lauren's simplified 4-step SMS flow (2026-12-13):
+        Processes an agent reply through Lauren's simplified 4-step SMS flow:
         1. Opener -> 2. Follow Up (roof/AC aware) -> 3. Pencil Out (confirm email) -> 4. Offer Sent (heads-up after LOI email)
-        Plus locked reply templates: Who is this, Who is John, Pushback on the number,
-        Just send your offer, and Volunteered lower comp number (note only, never overwrites ARV).
+        Plus locked replies: Who is this, Wholesaler, POF, Who is John, Pushback, Just send your offer, Lower comp.
         """
         from src.storage import add_global_opt_out, extract_reroute_phone_number
 
@@ -782,7 +853,18 @@ class LaurenEngine:
         street = format_street_address(fixer.get("address") or "the property")
         our_arv = self._current_arv(fixer)
 
-        # 0. Number-Change Re-route Detection
+        # 0a. Auto-extract and save any new email address provided by the agent
+        email_match = re.search(r'\b([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})\b', message or "")
+        if email_match:
+            new_email = email_match.group(1).strip()
+            old_email = (fixer.get("agent_email") or "").strip()
+            if new_email.lower() != old_email.lower():
+                if old_email:
+                    fixer["previous_agent_email"] = old_email
+                fixer["agent_email"] = new_email
+                fixer["email_updated_note"] = f"Agent provided updated email {new_email} (was {old_email or 'blank'})."
+
+        # 0b. Number-Change Re-route Detection
         new_reroute_phone = extract_reroute_phone_number(message)
         if new_reroute_phone:
             old_phone = fixer.get("agent_phone", "")
@@ -817,27 +899,91 @@ class LaurenEngine:
                 "reason": "Agent asked who John is. Explained John is buying partner who sent the LOI email.",
             }
 
-        # 3. "Who is this" Inquiry
-        if any(w in clean_msg for w in ["who is this", "who's this", "whos this", "who are you", "what company", "who is texting"]):
-            reply = f"It's Lauren, we've been texting about your {street} listing."
+        # 2b. POF Request -> Locked 3-bubble POF reply (each bubble <= 120 chars, ends with question)
+        if re.search(r'\b(proof\s+of\s+funds|pof|bank\s+letter|bank\s+statement|show\s+funds)\b', clean_msg):
+            agent_email = (fixer.get("agent_email") or "").strip()
+            close_q = (
+                f"Want me to shoot the offer to {agent_email}?"
+                if agent_email
+                else "What's the best email to shoot the offer to?"
+            )
+            pof_reply = (
+                "Happy to send a POF, takes our bank about 3 days for a fresh one per property. "
+                "||| If the seller entertains it I'll request right away and make it contingent on POF. "
+                f"||| {close_q}"
+            )
+            next_node = "PENCIL_OUT" if email_match or curr_node == "PENCIL_OUT" else curr_node
+            if next_node == "PENCIL_OUT":
+                fixer["current_node"] = "PENCIL_OUT"
+                fixer["status"] = "PENCIL_OUT"
             return {
                 "action": "SUGGEST",
-                "reply_text": sanitize_sms_no_hyphens(reply),
-                "node": curr_node,
-                "reason": "Agent asked who is texting. Replied as Lauren referencing the street address.",
+                "reply_text": sanitize_sms_no_hyphens(pof_reply),
+                "node": next_node,
+                "reason": "Agent requested POF. Sent tight 3-bubble POF + contingency reply with closing question.",
             }
 
-        # 4. Agent / Representation / Licensing Inquiry
-        if any(w in clean_msg for w in ["are you an agent", "are you a realtor", "are you licensed", "are you the buyer", "do you have an agent", "who is your agent", "are you represented", "is this an agent", "what brokerage"]):
-            reply = (
-                "No, we're direct cash buyers and unrepresented, so you can write up the offer for us if the numbers work. "
-                "Are the sellers flexible on price for a quick close?"
-            )
+        # 3 & 4. Identity / Investor / Wholesaler / Representation Inquiry (bubble-split with |||, ALWAYS ends with a question)
+        asked_identity = any(
+            w in clean_msg
+            for w in ["who is this", "who's this", "whos this", "who are you", "what company", "who is texting", "have we spoke", "have we talked"]
+        )
+        asked_wholesaler = bool(re.search(r'\b(wholesaler|wholesale|assign(?:ing|ment)?)\b', clean_msg))
+        asked_buyer_type = asked_wholesaler or any(
+            w in clean_msg
+            for w in [
+                "are you an agent", "are you a realtor", "are you licensed", "are you the buyer",
+                "do you have an agent", "who is your agent", "are you represented", "is this an agent",
+                "what brokerage", "investor",
+            ]
+        )
+        if asked_identity or asked_buyer_type:
+            # Always capture any repair info shared in the same message
+            disclosed_in_msg = extract_disclosed_items(message)
+            if disclosed_in_msg or len(clean_msg) > 40:
+                fixer["repair_notes"] = (fixer.get("repair_notes", "") + " | " + message).strip(" |")
+                has_contradiction, contradiction_details = check_underwriting_contradictions(fixer, message)
+                fixer["underwriting_contradiction_flag"] = has_contradiction
+                fixer["contradiction_details"] = contradiction_details
+
+            if asked_wholesaler:
+                intro = "Nope, we're buyers. Flip, partner, or assign depending on workload. Cash close, commission protected."
+            elif asked_buyer_type:
+                intro = "Nope, we're direct cash buyers and unrepresented, so you keep full commission."
+            else:
+                intro = f"It's Lauren with 407 Flips about your {street} listing."
+
+            missing_majors = self._missing_five_majors(fixer, message)
+            if curr_node in ["OPENING_HOOK", "NEW", None, ""]:
+                if missing_majors and (disclosed_in_msg or len(missing_majors) < len(FIVE_MAJORS)):
+                    followup = self._build_followup_reply(fixer, message)
+                    fixer["current_node"] = "FOLLOW_UP"
+                    fixer["status"] = "VETTING_REPAIRS"
+                    next_node = "FOLLOW_UP"
+                elif not missing_majors:
+                    followup = self._build_pencil_out_reply(fixer, message)
+                    fixer["current_node"] = "PENCIL_OUT"
+                    fixer["status"] = "PENCIL_OUT"
+                    next_node = "PENCIL_OUT"
+                else:
+                    followup = "Anything I should know about the property before I run my numbers?"
+                    next_node = curr_node
+                reply = f"{intro} ||| {followup}"
+            elif curr_node in ["FOLLOW_UP", "PENCIL_OUT"]:
+                followup = self._build_pencil_out_reply(fixer, message)
+                fixer["current_node"] = "PENCIL_OUT"
+                fixer["status"] = "PENCIL_OUT"
+                next_node = "PENCIL_OUT"
+                reply = f"{intro} ||| {followup}"
+            else:
+                reply = f"{intro} ||| Where would we need to be for the seller to look at it?"
+                next_node = curr_node
+
             return {
                 "action": "SUGGEST",
                 "reply_text": sanitize_sms_no_hyphens(reply),
-                "node": curr_node,
-                "reason": "Agent asked about representation status. Clarified direct unrepresented cash buyer.",
+                "node": next_node,
+                "reason": "Answered identity/wholesaler question in tight ||| bubbles with next 5-majors or close question.",
             }
 
         # 5. Soft-No Detection -> Auto-log 30-Day Follow-Up Task
@@ -879,10 +1025,20 @@ class LaurenEngine:
             "cannot accept", "cant accept", "no low",
         ]
         if any(p in clean_msg for p in LOWBALL_PUSHBACK_PATTERNS):
-            reply = (
-                "Fair, but it's based on repairs plus my margin, comps are in the email. "
-                "Where would we need to be for the seller to look at it?"
+            offer_already_sent = (
+                curr_node in ("OFFER_SENT", "FARBAR_SENT", "CONTRACT_SENT")
+                or fixer.get("status") in ("OFFER_SENT", "FARBAR_SENT", "CONTRACT_SENT")
             )
+            if offer_already_sent:
+                reply = (
+                    "Fair, it's based on the repairs needed and the comps in the email. "
+                    "Where would we need to be for the seller to look at it?"
+                )
+            else:
+                reply = (
+                    "Fair, our numbers are based on the repairs needed and local comps. "
+                    "Where would we need to be for the seller to look at it?"
+                )
             return {
                 "action": "SUGGEST",
                 "reply_text": reply,
@@ -943,8 +1099,22 @@ class LaurenEngine:
         fixer["underwriting_contradiction_flag"] = has_contradiction
         fixer["contradiction_details"] = contradiction_details
 
-        # 9. Step 1 (Opener) -> Step 2 (Follow Up)
+        # 9. Step 1 (Opener) -> Step 2 (5 Majors Follow Up), skipping ONLY if all 5 majors are already covered
         if curr_node in ["OPENING_HOOK", "NEW", None, ""]:
+            missing_majors = self._missing_five_majors(fixer, message)
+            if not missing_majors:
+                reply = self._build_pencil_out_reply(fixer, message)
+                fixer["current_node"] = "PENCIL_OUT"
+                fixer["status"] = "PENCIL_OUT"
+                return {
+                    "action": "SUGGEST",
+                    "reply_text": reply,
+                    "node": "PENCIL_OUT",
+                    "contradiction_flag": has_contradiction,
+                    "contradiction_details": contradiction_details,
+                    "reason": "Step 2 skipped: All 5 majors (roof, AC, plumbing, electrical, foundation) already covered. Moved to Step 3 Pencil Out.",
+                }
+
             reply = self._build_followup_reply(fixer, message)
             fixer["current_node"] = "FOLLOW_UP"
             fixer["status"] = "VETTING_REPAIRS"
@@ -954,11 +1124,11 @@ class LaurenEngine:
                 "node": "FOLLOW_UP",
                 "contradiction_flag": has_contradiction,
                 "contradiction_details": contradiction_details,
-                "reason": "Step 2 Follow Up: Adapted to what roof/AC details are still missing.",
+                "reason": f"Step 2 Follow Up: Asked once about missing majors ({', '.join(missing_majors)}).",
             }
 
         # 10. Step 2 (Follow Up) -> Step 3 (Pencil Out & confirm email)
-        reply = self._build_pencil_out_reply(fixer)
+        reply = self._build_pencil_out_reply(fixer, message)
         fixer["current_node"] = "PENCIL_OUT"
         fixer["status"] = "PENCIL_OUT"
         return {

@@ -10,7 +10,9 @@ description: Run Lana's Infill Land Desk SMS outreach, inbound reply handling, L
 - **EMD:** `$2,500` (NOT 1%)
 - **Inspection Period:** `14` days to verify building plans with the city
 - **Closing Timeline:** `30` days (or sooner)
+- **Offer Validity:** `3` days
 - **Commission:** Buyer is unrepresented; listing agent commission protected
+- **Zero Ceiling Leaks:** Never mention `max payable`, `max cash basis`, `maximum ceiling`, `builder margin`, or `MAO` in any SMS or email.
 
 ---
 
@@ -28,8 +30,8 @@ If offer price or required contact info is missing, **stop and flag to John**—
 ---
 
 ## 2. Step 1 — Direct Offer Opener SMS
-Send via `POST /api/lana/lots/{lot_id}/send-sms` (leaving `message` blank lets the backend generate the locked opener verbatim):
-> Hello [agent_name], this is Lana. I like your listing on [street] and ran the numbers. I can be at $[offer] cash as is with $2,500 EMD, a 14 day inspection, and a 30 day close. Your commission is protected. If your seller is open, I'll send a contract over.
+Send via `POST /api/lana/lots/{lot_id}/send-sms` (leaving `message` blank lets the backend generate the locked single-segment opener verbatim):
+> Hi [agent_name], Lana here. I'm interested in [street] and can do [offer]k cash as is with a 30 day close. Would your seller look at that?
 
 ---
 
@@ -54,7 +56,7 @@ Match inbound messages from `GET /api/inbox` to Lana lots by comparing `sender_p
 
 ## 4. Offer Delivery (3 Paths)
 
-### 4A. Path A — Lana LOI Offer Email (Default Written Offer)
+### 4A. Path A — Lana LOI Offer Email + Land Comp Report PDF (Default Written Offer)
 ```http
 POST http://127.0.0.1:8001/api/lana/lots/{lot_id}/send-loi-email
 Content-Type: application/json
@@ -64,7 +66,7 @@ Content-Type: application/json
   "close_days": 30
 }
 ```
-- **Important:** This endpoint **automatically sends Lana's Heads-Up SMS** *only after* SMTP2GO confirms `"status": "success"`. Do **NOT** send a second duplicate heads-up SMS manually.
+- **Important:** This endpoint **automatically attaches the 407 Flips Vacant Land Comp Report PDF when the lot has comps (`len(comps) > 0`)** (and skips it when `0` comps exist) and **automatically sends Lana's Heads-Up SMS** *only after* SMTP2GO confirms `"status": "success"`. Do **NOT** send a second duplicate heads-up SMS manually.
 - If the endpoint returns `"status": "error"`, no SMS was sent—log the error and alert John.
 
 ### 4B. Path B — Direct VAC-14 Contract Email (When Agent Wants a Formal Contract Immediately)

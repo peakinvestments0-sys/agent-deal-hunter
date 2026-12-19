@@ -1119,3 +1119,185 @@ def generate_comp_report_pdf(
     ctx = build_comp_report_context(fixer, overrides=overrides, report_date=report_date)
     html_doc = render_comp_report_html(ctx)
     return _render_html_to_pdf_bytes(html_doc)
+
+
+def build_land_comp_report_filename(lot: Dict[str, Any], overrides: Optional[Dict[str, Any]] = None) -> str:
+    street = ((overrides or {}).get("address") or lot.get("address") or "Vacant_Lot").strip()
+    safe = re.sub(r"[^A-Za-z0-9]+", "_", street).strip("_")[:48] or "Vacant_Lot"
+    return f"407_Flips_Land_Comp_Report_{safe}.pdf"
+
+
+def render_land_comp_report_html(
+    lot: Dict[str, Any],
+    overrides: Optional[Dict[str, Any]] = None,
+    report_date: Optional[datetime.date] = None,
+) -> str:
+    """Render a clean 1-page Vacant Land Comp Report HTML (zero internal ceiling/margin leaks)."""
+    ov = overrides or {}
+    uw = lot.get("underwriting") or {}
+    comps_uw = lot.get("comps_underwriting") or {}
+    dt = report_date or datetime.date.today()
+    date_str = dt.strftime("%b %d, %Y").replace(" 0", " ")
+
+    street = str(ov.get("address") or lot.get("address") or "Vacant Land Parcel").split(",")[0].strip()
+    city = str(lot.get("city") or "").strip()
+    county = str(lot.get("county") or "").strip()
+    zip_code = str(lot.get("zip") or "").strip()
+    loc_parts = [p for p in (city, "FL", zip_code) if p]
+    location_line = ", ".join(loc_parts[:2]) + (f" {loc_parts[2]}" if len(loc_parts) > 2 else "")
+    if county:
+        location_line = f"{location_line} ({county.title()} County)" if location_line else f"{county.title()} County, FL"
+
+    offer_val = _safe_float(ov.get("offer_amount") or uw.get("offer_price") or uw.get("target_offer") or 0)
+    list_val = _safe_float(lot.get("list_price") or uw.get("list_price") or 0)
+    lot_sqft = _safe_int(lot.get("lot_sqft") or 0)
+    lot_acres = _safe_float(lot.get("lot_acres") or 0)
+    zoning = str(lot.get("zoning") or "Residential").strip()
+
+    raw_comps = uw.get("comps") if isinstance(uw.get("comps"), list) else (
+        comps_uw.get("comps") if isinstance(comps_uw.get("comps"), list) else []
+    )
+    e = html.escape
+
+    rows_html = ""
+    if raw_comps:
+        for idx, c in enumerate(raw_comps[:8], 1):
+            c_addr = str(c.get("address") or c.get("street") or f"Comp {idx}").split(",")[0].strip()
+            c_sold = _fmt_money(c.get("sold_price") or c.get("price"))
+            c_date = _fmt_date(c.get("sold_date") or c.get("sale_date"))
+            c_sqft = _safe_int(c.get("lot_sqft") or c.get("sqft"))
+            c_acres = _safe_float(c.get("lot_acres") or c.get("acres"))
+            if not c_acres and c_sqft:
+                c_acres = c_sqft / 43560.0
+            c_dist = _safe_float(c.get("distance_miles") or c.get("distance"))
+            c_psf = _safe_float(c.get("price_per_sqft"))
+            if not c_psf and c_sqft and _safe_float(c.get("sold_price") or c.get("price")):
+                c_psf = float(_safe_float(c.get("sold_price") or c.get("price"))) / float(c_sqft)
+            rows_html += (
+                "<tr>"
+                f"<td><strong>{e(c_addr)}</strong></td>"
+                f"<td>{e(c_date)}</td>"
+                f"<td style='text-align:right'>{f'{c_dist:.2f} mi' if c_dist is not None else '—'}</td>"
+                f"<td style='text-align:right'>{f'{c_sqft:,} sf' if c_sqft else '—'}{f' ({c_acres:.2f} ac)' if c_acres else ''}</td>"
+                f"<td style='text-align:right'><strong>{e(c_sold)}</strong></td>"
+                f"<td style='text-align:right'>{f'${c_psf:,.2f}' if c_psf else '—'}</td>"
+                "</tr>"
+            )
+    else:
+        rows_html = (
+            "<tr><td colspan='6' style='text-align:center;color:#64748b;padding:18px;'>"
+            "Local infill lot pricing reflects current buildable vacant land activity and new-construction feasibility in the immediate area."
+            "</td></tr>"
+        )
+
+    size_label = "—"
+    if lot_sqft and lot_acres:
+        size_label = f"{lot_sqft:,} sq ft ({lot_acres:.2f} ac)"
+    elif lot_sqft:
+        size_label = f"{lot_sqft:,} sq ft"
+    elif lot_acres:
+        size_label = f"{lot_acres:.2f} acres"
+
+    return f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<style>
+  @page {{ size: Letter; margin: 0; }}
+  * {{ box-sizing: border-box; }}
+  body {{ margin: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; color: #0f172a; background: #fff; }}
+  .page {{ width: 8.5in; min-height: 11in; padding: 0.55in 0.6in; position: relative; display: flex; flex-direction: column; }}
+  .header {{ display: flex; justify-content: space-between; align-items: baseline; border-bottom: 2px solid #0f172a; padding-bottom: 10px; margin-bottom: 18px; }}
+  .brand {{ font-size: 22px; font-weight: 800; letter-spacing: -0.5px; color: #0f172a; }}
+  .brand-accent {{ color: #0284c7; }}
+  .header-meta {{ font-size: 11px; color: #475569; font-weight: 600; }}
+  .subject-box {{ background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 10px; padding: 16px 18px; margin-bottom: 18px; }}
+  .subject-title {{ font-size: 18px; font-weight: 800; margin: 0 0 4px 0; }}
+  .subject-sub {{ font-size: 12px; color: #475569; margin: 0 0 12px 0; }}
+  .metrics {{ display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }}
+  .metric {{ background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px 12px; }}
+  .metric-label {{ font-size: 10px; text-transform: uppercase; letter-spacing: 0.4px; color: #64748b; font-weight: 700; margin-bottom: 4px; }}
+  .metric-val {{ font-size: 15px; font-weight: 800; color: #0f172a; }}
+  .metric-val.accent {{ color: #0369a1; }}
+  .section-title {{ font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; color: #0f172a; margin: 6px 0 10px 0; }}
+  table {{ width: 100%; border-collapse: collapse; font-size: 11.5px; }}
+  th {{ background: #0f172a; color: #fff; text-align: left; padding: 8px 10px; font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.3px; }}
+  td {{ padding: 8px 10px; border-bottom: 1px solid #e2e8f0; }}
+  .terms {{ margin-top: 18px; background: #f0f9ff; border: 1px solid #bae6fd; border-radius: 10px; padding: 14px 16px; font-size: 11.5px; line-height: 1.55; }}
+  .terms strong {{ color: #0369a1; }}
+  .footnote {{ margin-top: 14px; font-size: 10px; color: #64748b; line-height: 1.45; }}
+  .page-footer {{ margin-top: auto; padding-top: 12px; border-top: 1px solid #e2e8f0; display: flex; justify-content: space-between; font-size: 10px; color: #64748b; }}
+</style>
+</head>
+<body>
+  <div class="page">
+    <div class="header">
+      <div class="brand">407 <span class="brand-accent">Flips</span></div>
+      <div class="header-meta">Vacant Land Comp Report · {e(date_str)}</div>
+    </div>
+
+    <div class="subject-box">
+      <div class="subject-title">{e(street)}</div>
+      <div class="subject-sub">{e(location_line)} · Zoning: {e(zoning)}</div>
+      <div class="metrics">
+        <div class="metric">
+          <div class="metric-label">Cash Offer</div>
+          <div class="metric-val accent">{e(_fmt_money(offer_val))}</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">List Price</div>
+          <div class="metric-val">{e(_fmt_money(list_val))}</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">Lot Size</div>
+          <div class="metric-val">{e(size_label)}</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">Comps Reviewed</div>
+          <div class="metric-val">{len(raw_comps)}</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-title">Comparable Vacant Land Sales</div>
+    <table>
+      <thead>
+        <tr>
+          <th>Address</th>
+          <th>Sold Date</th>
+          <th style="text-align:right">Distance</th>
+          <th style="text-align:right">Lot Size</th>
+          <th style="text-align:right">Sold Price</th>
+          <th style="text-align:right">$/SqFt</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows_html}
+      </tbody>
+    </table>
+
+    <div class="terms">
+      <strong>Proposed Cash Terms:</strong> {e(_fmt_money(offer_val))} cash as is · $2,500 EMD · 14 day inspection to verify building plans with the city · 30 days or sooner close · Buyer pays standard closing costs · Unrepresented buyer (listing agent keeps full commission) · Offer valid for 3 days.
+    </div>
+
+    <div class="footnote">
+      Prepared for listing agent review. Comparable vacant land sales reflect recent nearby parcel activity; offer is subject to municipal buildability verification during the 14-day inspection period.
+    </div>
+
+    <div class="page-footer">
+      <span>407 Flips · john@407flips.com · (407) 815-5043 · 407flips.com</span>
+      <span>Page 1 of 1</span>
+    </div>
+  </div>
+</body>
+</html>"""
+
+
+def generate_land_comp_report_pdf(
+    lot: Dict[str, Any],
+    overrides: Optional[Dict[str, Any]] = None,
+    report_date: Optional[datetime.date] = None,
+) -> bytes:
+    """Generate the 1-page Vacant Land Comp Report PDF bytes for a Lana lot."""
+    html_doc = render_land_comp_report_html(lot, overrides=overrides, report_date=report_date)
+    return _render_html_to_pdf_bytes(html_doc)

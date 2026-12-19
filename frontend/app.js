@@ -6845,7 +6845,11 @@ function renderLots(lots) {
 
     // Status Pill
     let statusPill = "";
-    if (lot.loi_sent) {
+    if (lot.status === "Needs_Human") {
+      statusPill = `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-rose-500/20 text-rose-300 border border-rose-500/50">⚠️ NEEDS HUMAN</span>`;
+    } else if (lot.status === "DEAD") {
+      statusPill = `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-slate-700/60 text-slate-400 border border-slate-600/40">⛔ DEAD</span>`;
+    } else if (lot.loi_sent) {
       statusPill = `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/40">📄 Standing LOI Sent</span>`;
     } else if (lot.doorbell_sent) {
       statusPill = `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">📱 Doorbell Sent</span>`;
@@ -6859,6 +6863,11 @@ function renderLots(lots) {
 
     const messages = lot.messages || [];
     const hasReplies = messages.some(m => m.direction === "INBOUND");
+    const latestInbound = messages.length > 0 && messages[messages.length - 1].direction === "INBOUND";
+    const firstName = (lot.agent_name || "there").trim().split(/\s+/)[0] || "there";
+    const streetShort = (lot.address || "your listing").split(",")[0].trim();
+    const offerK = offerPrice >= 1000 ? `${(Math.floor((offerPrice / 100) + 0.5) / 10).toFixed(1).replace(/\.0$/, '')}k` : `${Math.round(offerPrice)}`;
+    const defaultLanaDraft = lot.suggested_reply || `Hi ${firstName}, Lana here. I'm interested in ${streetShort} and can do ${offerK} cash as is with a ${lot.close_days || 30} day close. Would your seller look at that?`;
     const photoUrl = lot.photo_url || 'https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=600&q=80';
 
     return `
@@ -6890,6 +6899,11 @@ function renderLots(lots) {
                 ${lot.parcel_id ? `<span>&bull;</span> <span class="font-mono text-slate-500 text-[11px]">APN: ${escapeHtml(lot.parcel_id)}</span>` : ''}
                 ${lot.zoning ? `<span>&bull;</span> <span class="text-slate-400">Zoning: ${escapeHtml(lot.zoning)}</span>` : ''}
               </div>
+              ${lot.status === "Needs_Human" && lot.needs_human_reason ? `
+                <div class="text-[11px] text-rose-300 bg-rose-950/50 border border-rose-500/30 rounded-lg px-2.5 py-1 mt-1 truncate" title="${escapeHtml(lot.needs_human_reason)}">
+                  <span class="font-bold">⚠️ Review Needed:</span> ${escapeHtml(lot.needs_human_reason)}
+                </div>
+              ` : ''}
             </div>
           </div>
 
@@ -7013,8 +7027,8 @@ function renderLots(lots) {
               <span>💬 Test Inbound</span>
             </button>
             ${messages.length > 0 ? `
-              <button type="button" onclick="toggleLotThread('${lot.id}')" class="px-2.5 py-1.5 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-300 text-xs font-semibold border border-slate-700 transition cursor-pointer">
-                🧵 Thread (${messages.length})
+              <button type="button" onclick="toggleLotThread('${lot.id}')" class="px-2.5 py-1.5 rounded-xl ${latestInbound ? 'bg-indigo-600/30 hover:bg-indigo-600/50 text-indigo-200 border border-indigo-500/50 font-bold' : 'bg-slate-800/80 hover:bg-slate-700 text-slate-300 border border-slate-700 font-semibold'} text-xs transition cursor-pointer">
+                🧵 Thread (${messages.length})${latestInbound ? ' • Inbound' : ''}
               </button>
             ` : ''}
           </div>
@@ -7102,6 +7116,49 @@ function renderLots(lots) {
               `}
             </div>
           ` : ''}
+
+          <!-- LIVE TWO-WAY CONVERSATION CHAT THREAD (INBOUND + OUTBOUND) -->
+          ${(messages && messages.length > 0) ? `
+            <div class="p-3.5 rounded-2xl bg-[#070d18] border border-slate-800 space-y-2.5 shadow-inner">
+              <div class="flex items-center justify-between text-[11px] pb-1 border-b border-slate-800/60">
+                <span class="font-bold text-emerald-300 flex items-center gap-1.5">
+                  <span>💬</span>
+                  <span>Live SMS Conversation (${escapeHtml(lot.agent_name || 'Agent')}):</span>
+                </span>
+                <span class="text-[10px] text-slate-400 font-mono">${messages.length} message${messages.length === 1 ? '' : 's'}</span>
+              </div>
+              <div class="space-y-2 max-h-60 overflow-y-auto pr-1">
+                ${messages.map(m => {
+                  const isOut = m.direction === "OUTBOUND";
+                  return `
+                    <div class="flex flex-col ${isOut ? 'items-end ml-auto' : 'items-start mr-auto'} max-w-[88%] space-y-0.5">
+                      <div class="flex items-center gap-1.5 text-[9px] text-slate-400">
+                        <span class="font-bold ${isOut ? 'text-emerald-400' : 'text-indigo-300'}">${escapeHtml(m.sender || (isOut ? 'Lana (You)' : (lot.agent_name || 'Agent')))}</span>
+                        <span>&bull;</span>
+                        <span class="font-mono text-slate-500">${escapeHtml(m.timestamp || '')}</span>
+                      </div>
+                      <div class="p-2.5 rounded-2xl text-xs leading-relaxed ${isOut ? 'bg-emerald-500/20 border border-emerald-500/35 text-emerald-100 rounded-tr-none' : 'bg-slate-800/95 border border-slate-700 text-slate-100 rounded-tl-none'}">
+                        ${escapeHtml(m.text || '')}
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          ` : ''}
+
+          <!-- Lana's Suggested Next SMS Workspace -->
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <label for="lot_msg_${lot.id}" class="block text-[11px] text-slate-400 font-semibold">
+                Lana's Suggested Next SMS (dispatches via Android Gateway):
+              </label>
+              <button type="button" onclick="sendLotSuggestedSms('${lot.id}')" class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold transition flex items-center gap-1 shadow-sm cursor-pointer" title="Send the exact text in the box below via Android Gateway">
+                <span>📤 Send SMS</span>
+              </button>
+            </div>
+            <textarea id="lot_msg_${lot.id}" rows="2" class="w-full bg-[#0b1220] border border-slate-700 rounded-xl p-3 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500">${escapeHtml(defaultLanaDraft)}</textarea>
+          </div>
         </div>
 
         <!-- Collapsible SMS Conversation Thread -->
@@ -7557,6 +7614,46 @@ async function getLotComps(lotId, btnEl) {
 // -------------------------------------------------------------------------
 // SMS DOORBELL & EMAIL FORMAL LOI DISPATCH
 // -------------------------------------------------------------------------
+
+async function sendLotSuggestedSms(lotId) {
+  const lot = allLots.find(l => l.id === lotId);
+  if (!lot) return;
+
+  if (!lot.agent_phone) {
+    if (confirm("Agent has no phone number on file. Would you like to enter it now?")) {
+      await quickEditLotPhone(lotId);
+    }
+    return;
+  }
+
+  const msgInput = document.getElementById(`lot_msg_${lotId}`);
+  const message = msgInput ? msgInput.value.trim() : (lot.suggested_reply || "");
+  if (!message) {
+    alert("Please enter a message to send.");
+    return;
+  }
+
+  if (!confirm(`⚠️ DISPATCH LANA OUTBOUND SMS:\n\nTo Agent: ${lot.agent_name || 'Agent'} (${lot.agent_phone})\nProperty: ${lot.address}\n\nMessage:\n"${message}"\n\nDispatch live via Android Gateway?`)) {
+    return;
+  }
+
+  try {
+    const res = await fetch(`/api/lana/lots/${lotId}/send-sms`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message })
+    });
+    const d = await res.json();
+    if (d.status === "success") {
+      alert("✓ Lana SMS dispatched successfully through Android cellular gateway!");
+      await loadLots();
+    } else {
+      alert("Failed to send SMS: " + (d.message || d.detail || "Error"));
+    }
+  } catch (err) {
+    alert("Error sending SMS: " + err.message);
+  }
+}
 
 async function sendLotDoorbell(lotId) {
   const lot = allLots.find(l => l.id === lotId);
