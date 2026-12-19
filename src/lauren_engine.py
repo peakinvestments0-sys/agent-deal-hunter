@@ -944,7 +944,19 @@ class LaurenEngine:
                 "reason": "Agent requested POF. Sent tight 3-bubble POF + contingency reply with closing question.",
             }
 
-        # 2c. Counteroffer -> Send holding reply + Escalate to Needs_Human (never auto-bump or leave agent on read)
+        # 2c. Hard / Non-Refundable EMD or Zero-Day Inspection -> Immediate Needs_Human (check BEFORE counteroffer!)
+        if re.search(r'\b(non[- ]?refundable|hard\s+emd|hard\s+earnest|zero[- ]?day\s+inspection|0[- ]?day\s+inspection|no\s+inspection|waive\s+inspection)\b', clean_msg):
+            fixer["status"] = "Needs_Human"
+            fixer["needs_human_reason"] = f"Hard EMD / no-inspection request: {message.strip()[:120]}"
+            return {
+                "action": "ESCALATE_HUMAN",
+                "reply_text": "",
+                "node": "NEEDS_HUMAN",
+                "needs_human_reason": fixer["needs_human_reason"],
+                "reason": "Hard EMD or zero-day inspection requested. Escalated to Needs_Human.",
+            }
+
+        # 2d. Counteroffer -> Send holding reply + Escalate to Needs_Human (never auto-bump or leave agent on read)
         if re.search(r'\b(counter|can you do|come up|raise|bump|meet in the middle|seller wants|needs above|have to be above|closer to)\b', clean_msg):
             fixer["status"] = "Needs_Human"
             fixer["needs_human_reason"] = f"Counteroffer received: {message.strip()[:120]}"
@@ -958,18 +970,6 @@ class LaurenEngine:
                 "node": "NEEDS_HUMAN",
                 "needs_human_reason": fixer["needs_human_reason"],
                 "reason": "Counteroffer received. Sent holding reply and flagged Needs_Human for John.",
-            }
-
-        # 2d. Hard / Non-Refundable EMD or Zero-Day Inspection -> Immediate Needs_Human (never auto-commit!)
-        if re.search(r'\b(non[- ]?refundable|hard\s+emd|hard\s+earnest|zero[- ]?day\s+inspection|0[- ]?day\s+inspection|no\s+inspection|waive\s+inspection)\b', clean_msg):
-            fixer["status"] = "Needs_Human"
-            fixer["needs_human_reason"] = f"Hard EMD / no-inspection request: {message.strip()[:120]}"
-            return {
-                "action": "ESCALATE_HUMAN",
-                "reply_text": "",
-                "node": "NEEDS_HUMAN",
-                "needs_human_reason": fixer["needs_human_reason"],
-                "reason": "Hard EMD or zero-day inspection requested. Escalated to Needs_Human.",
             }
 
         # 2e. Foreclosure / Auction -> Priority holding reply + Needs_Human
