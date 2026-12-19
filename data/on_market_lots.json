@@ -78,22 +78,40 @@
         }
       ]
     },
-    "current_node": "DRAFT_PENDING_REVIEW",
-    "status": "OUTREACH_SENT",
+    "current_node": "LANA_GENERAL_REPLY",
+    "status": "GENERAL_FOLLOWUP",
     "created_at": "2026-11-30 18:23:46",
     "messages": [
       {
         "direction": "OUTBOUND",
         "sender": "Lana",
         "text": "Hi John, Lana here. I'm interested in 123 Test Lot St and can do 60k cash as is with a 30 day close. Would your seller look at that?",
-        "timestamp": "2026-12-19 08:07:55"
+        "timestamp": "2026-12-19 08:15:45"
+      },
+      {
+        "direction": "INBOUND",
+        "sender": "John Roberts",
+        "text": "What company are you with? I can present it but he will probably turn it down.",
+        "timestamp": "2026-12-19 08:27:52"
+      },
+      {
+        "direction": "OUTBOUND",
+        "sender": "Lana",
+        "text": "Hi John, this is Lana with Peak Investments. We partner with local home builders to buy buildable infill lots. Would your seller look at 60k cash as is?",
+        "timestamp": "2026-12-19 08:28:40"
+      },
+      {
+        "direction": "INBOUND",
+        "sender": "John Roberts",
+        "text": "what you alread said that why are you repeating yourself? are you a bot",
+        "timestamp": "2026-12-19 08:29:30"
       }
     ],
-    "last_outbound_date": "2026-12-19 08:07:55",
+    "last_outbound_date": "2026-12-19 08:28:40",
     "loi_sent": false,
     "locked": true,
-    "last_interaction": "",
-    "suggested_reply": "",
+    "last_interaction": "2026-12-19 08:29:30",
+    "suggested_reply": "Thanks for following up John. We reviewed the numbers on 123 Test Lot St and are at 60k cash with a 30 day close. Let me know if you would like me to get a written offer sent over.",
     "needs_human_reason": ""
   }
 ]

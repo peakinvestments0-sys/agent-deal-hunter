@@ -401,16 +401,22 @@ class LaurenEngine:
 
     def generate_opening_hook(self, fixer: Dict[str, Any]) -> str:
         """
-        Master Batch 1 — Step 1 Opener (1 clean single-segment bubble, never split so intro can't arrive backwards).
+        Remarks-aware 1-bubble Step 1 Opener (<= 122 chars, proves Lauren read remarks & saw photos).
         """
         raw_agent_name = (fixer.get("agent_name") or "").strip()
         agent_first = raw_agent_name.split()[0] if raw_agent_name else "there"
         street = format_street_address(fixer.get("address") or "the property")
+        disclosed = extract_disclosed_items(fixer.get("remarks") or "")
+        majors_in_remarks = [m for m in FIVE_MAJORS if m in disclosed]
 
-        full_text = (
-            f"Hi {agent_first}, this is Lauren. Looking at your {street} listing and it might fit our criteria. "
-            "Anything I should know before I run numbers?"
-        )
+        if len(majors_in_remarks) >= 2:
+            full_text = f"Hi {agent_first}, Lauren here. Looking at {street} for a flip. Saw the listing notes, besides the photos anything else I should know?"
+        elif "roof" in majors_in_remarks:
+            full_text = f"Hi {agent_first}, Lauren here. Looking at {street} for a flip. Saw the roof note, besides the photos anything else I should know?"
+        elif "ac" in majors_in_remarks:
+            full_text = f"Hi {agent_first}, Lauren here. Looking at {street} for a flip. Saw the AC note, besides the photos anything else I should know?"
+        else:
+            full_text = f"Hi {agent_first}, Lauren here. Looking at {street} for a flip. Besides what's in the photos, anything else I should know about?"
         return sanitize_sms_no_hyphens(full_text)
 
     def generate_loi_offer_email(
@@ -881,6 +887,17 @@ class LaurenEngine:
                 "reason": "Agent requested opt-out. Suppressed globally across Brooke & Lauren desks.",
             }
 
+        # 1b. "Are you a bot?" Guard -> Immediate Needs_Human (never argue with a suspicious agent)
+        if re.search(r"\b(are you a bot|is this a bot|you a bot|talking to a bot|automated|ai bot|repeating yourself)\b", clean_msg):
+            fixer["status"] = "Needs_Human"
+            fixer["needs_human_reason"] = "Agent asked if texting a bot — step in personally"
+            return {
+                "action": "ESCALATE_HUMAN",
+                "reply_text": "",
+                "node": "NEEDS_HUMAN",
+                "reason": fixer["needs_human_reason"],
+            }
+
         # 2. "Who is John" Inquiry (ONLY if the agent explicitly asks about John)
         if re.search(r"\bwho(?:'?s|\s+is)\s+john\b", clean_msg) or re.search(r"\bwho\s+is\s+johnathan\b", clean_msg):
             reply = (
@@ -1011,7 +1028,7 @@ class LaurenEngine:
                 "reason": "Agent gave a soft no. Auto-logged 30-day follow-up task instead of closing thread.",
             }
 
-        # 6. Pushback on the number
+        # 6. Pushback on the number — ONLY fire after an offer has been sent (or pure "no lowballs" with no repair details)
         LOWBALL_PUSHBACK_PATTERNS = [
             "lowball", "low ball", "low offer", "any lower", "not going lower", "going lower",
             "won't go lower", "wont go lower", "lower than list", "below list", "not taking low",
@@ -1019,11 +1036,12 @@ class LaurenEngine:
             "anything under", "insulting", "firm on", "waste of time", "pass on",
             "cannot accept", "cant accept", "no low",
         ]
-        if any(p in clean_msg for p in LOWBALL_PUSHBACK_PATTERNS):
-            offer_already_sent = (
-                curr_node in ("OFFER_SENT", "FARBAR_SENT", "CONTRACT_SENT")
-                or fixer.get("status") in ("OFFER_SENT", "FARBAR_SENT", "CONTRACT_SENT")
-            )
+        offer_already_sent = (
+            curr_node in ("OFFER_SENT", "FARBAR_SENT", "CONTRACT_SENT")
+            or fixer.get("status") in ("OFFER_SENT", "FARBAR_SENT", "CONTRACT_SENT")
+        )
+        has_repair_intel = bool(extract_disclosed_items(message))
+        if any(p in clean_msg for p in LOWBALL_PUSHBACK_PATTERNS) and (offer_already_sent or (not has_repair_intel and "lowball" in clean_msg)):
             if offer_already_sent:
                 reply = (
                     "Fair, it's based on repairs and the comps in the email "

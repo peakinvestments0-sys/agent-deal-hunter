@@ -715,6 +715,18 @@ class LanaEngine:
                 "action": "OPT_OUT"
             }
 
+        # 0b2. "Are you a bot?" Guard -> Immediate Needs_Human
+        if re.search(r"\b(are you a bot|is this a bot|you a bot|talking to a bot|automated|ai bot|repeating yourself)\b", clean):
+            lot["needs_human_reason"] = "Agent asked if texting a bot — step in personally"
+            return {
+                "node": "NEEDS_HUMAN",
+                "status": "Needs_Human",
+                "reply_text": "",
+                "suggested_reply": "",
+                "needs_human_reason": lot["needs_human_reason"],
+                "action": "ESCALATE_HUMAN"
+            }
+
         # 0c. POF Request -> Tight 3-bubble POF reply (each bubble <= 120 chars, ends with question)
         if re.search(r'\b(proof\s+of\s+funds|pof|bank\s+letter|bank\s+statement|show\s+funds)\b', clean):
             agent_email = (lot.get("agent_email") or "").strip()
@@ -737,9 +749,11 @@ class LanaEngine:
                 "action": "POF_REPLY"
             }
 
-        # 1. Agent asks for LOI / contract / agrees ("send it", "email it", "text it", "let's see it", "send over the contract")
-        if (
-            re.search(r'\b(send\s+(?:over\s+)?(?:me\s+)?(?:the\s+|an\s+)?(?:loi|contract|offer|email)|email\s+it|text\s+it|what\'?s\s+your\s+offer|send\s+it\s+over|let\s+me\s+see\s+it|yes|send\s+contract)\b', clean)
+        # 1. Agent asks for LOI / contract / agrees ("send it", "email it", "present it", "yes")
+        # Check company/identity first if they asked "what company are you with? I can present it"
+        asked_company = bool(re.search(r'\b(who is this|what company|who are you|who am i speaking with|company are you with|what\'?s your name|have we spoke)\b', clean))
+        if not asked_company and (
+            re.search(r'\b(send\s+(?:over\s+)?(?:me\s+)?(?:the\s+|an\s+)?(?:loi|contract|offer|email)|email\s+it|text\s+it|what\'?s\s+your\s+offer|send\s+it\s+over|let\s+me\s+see\s+it|present\s+it|yes|send\s+contract)\b', clean)
             or re.search(r'\b(send|email|text)\b.*\b(contract|loi)\b', clean)
         ):
             asked_cash = bool(re.search(r'\b(all\s+cash|cash\s+right|is\s+it\s+cash|cash\s+offer)\b', clean))
@@ -819,11 +833,11 @@ class LanaEngine:
                 "action": "MATH_DROP"
             }
 
-        # 6. Identity -> Local Builder Partner (2 tight bubbles, ends with question)
-        if re.search(r'\b(who is this|what company|who are you|who am i speaking with|company are you with|what\'?s your name|have we spoke)\b', clean):
+        # 6. Identity -> Local Builder Partner (NEVER repeat "Would your seller look at 60k?" — always move forward!)
+        if asked_company:
             reply = (
-                f"Hi {agent_name}, Lana with Peak Investments. We partner with local builders on infill lots "
-                f"||| Would your seller look at {offer_k} cash?"
+                "Peak Investments, we partner with local builders on infill lots "
+                "||| Want me to email the written offer so you can present it?"
             )
             clean_reply = strip_hyphens_for_sms(reply)
             return {
