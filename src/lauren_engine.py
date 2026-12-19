@@ -401,20 +401,15 @@ class LaurenEngine:
 
     def generate_opening_hook(self, fixer: Dict[str, Any]) -> str:
         """
-        Locked Step 1 Opener (2026-12-13):
-        "Hi [first name], this is Lauren. Been looking at your [address] listing,
-        looks like it could be a good project for us. Anything else I should know
-        that is not in the listing before I run my numbers?"
-        First name only, street address only (number + street + suffix, no city/ZIP).
+        Master Batch 1 — Step 1 Opener (2 tight bubbles <= 120 chars each).
         """
         raw_agent_name = (fixer.get("agent_name") or "").strip()
         agent_first = raw_agent_name.split()[0] if raw_agent_name else "there"
         street = format_street_address(fixer.get("address") or "the property")
 
         full_text = (
-            f"Hi {agent_first}, this is Lauren. I've been looking at your {street} listing "
-            "and it could be a good project for us. Anything I should know "
-            "that isn't in the listing before I run my numbers?"
+            f"Hi {agent_first}, this is Lauren. Looking at your {street} listing and it might fit our criteria "
+            "||| Anything I should know before I run numbers?"
         )
         return sanitize_sms_no_hyphens(full_text)
 
@@ -477,8 +472,8 @@ class LaurenEngine:
             offer_val = float(uw.get("offer_price") or uw.get("dispo_target") or 0.0)
 
         sms_text = (
-            f"Just emailed the offer over on {street} at {format_short_k(offer_val)} cash as is "
-            "with the comps attached. Let me know what the seller thinks."
+            f"Just emailed the offer on {street} at {format_short_k(offer_val)} cash as is with comps attached "
+            "||| Let me know what the seller thinks."
         )
         return sanitize_sms_no_hyphens(sms_text)
 
@@ -541,20 +536,20 @@ class LaurenEngine:
             offer_val = float(uw.get("offer_price") or uw.get("dispo_target") or 0.0)
 
         sms_text = (
-            f"Just emailed the contract and comps over for {street} at {format_short_k(offer_val)} cash as is. "
-            "Let me know what the seller thinks."
+            f"Just emailed the contract and comps for {street} at {format_short_k(offer_val)} cash as is "
+            "||| Let me know what the seller thinks."
         )
         return sanitize_sms_no_hyphens(sms_text)
 
     def generate_pandadoc_heads_up_sms(self, fixer: Dict[str, Any]) -> str:
         """
-        Locked Pair 3 — PandaDoc Final Contract Heads-Up SMS (no mid-thread re-intro).
+        Locked Pair 3 — PandaDoc Final Contract Heads-Up SMS (2 tight bubbles, no mid-thread re-intro).
         """
         street = format_street_address(fixer.get("address") or "the property")
 
         sms_text = (
-            f"Just sent the contract for {street} over through PandaDoc for signature. "
-            "Looking forward to getting this one closed with you."
+            f"Just sent the {street} contract through PandaDoc for signature "
+            "||| Let me know if you need anything else to get it wrapped up."
         )
         return sanitize_sms_no_hyphens(sms_text)
 
@@ -778,9 +773,9 @@ class LaurenEngine:
         if len(labels) == 1:
             return f"Got {labels[0]}."
         if len(labels) == 2:
-            return f"Got {labels[0]} and {labels[1]}."
+            return f"Got {labels[0]} & {labels[1]}."
         # No-echoing rule: never parrot back a 3-5 item list
-        return "Got it, thanks for the details."
+        return "Got it, appreciate the details."
 
     def _agent_already_cleared_rest(self, message: str) -> bool:
         """Return True if the agent already volunteered that the rest of the home is cosmetic/fine."""
@@ -821,24 +816,24 @@ class LaurenEngine:
                 elif len(other_missing) == 2:
                     others_str = f"{other_missing[0]} or {other_missing[1]}"
                 else:
-                    others_str = f"{other_missing[0]}, {other_missing[1]} or {other_missing[2]}"
+                    others_str = f"{other_missing[0]}, {other_missing[1]}, or {other_missing[2]}"
                 return f"{ack} Any issues with {others_str}?"
             return f"{ack} Any other major issues I should factor in?"
         if not roof_known and not ac_known:
-            return f"{ack} How old are the roof and AC, and any issues with foundation, electrical or plumbing?"
+            return f"{ack} How old are the roof and AC, and any foundation, electrical, or plumbing issues?"
         if roof_known and not ac_known:
-            return f"{ack} How old is the AC, and any issues with foundation, electrical or plumbing?"
-        return f"{ack} How old is the roof, and any issues with foundation, electrical or plumbing?"
+            return f"{ack} How old is the AC, and any foundation, electrical, or plumbing issues?"
+        return f"{ack} How old is the roof, and any foundation, electrical, or plumbing issues?"
 
     def _build_pencil_out_reply(self, fixer: Dict[str, Any], message: str = "") -> str:
         """
-        Step 3 Pencil-it-out + confirm actual agent email (tight <= 120 char bubble).
+        Step 3 Pencil-it-out + confirm actual agent email (2 tight bubbles <= 120 chars each).
         """
-        ack = self._acknowledge_reported_issues(message, default_ack="Got it.")
+        ack = self._acknowledge_reported_issues(message, default_ack="Got it, appreciate the details")
         agent_email = (fixer.get("agent_email") or "").strip()
         if agent_email:
-            return f"{ack} I'll pencil it out and send an offer. Is {agent_email} still best?"
-        return f"{ack} I'll pencil it out and send an offer. What's the best email?"
+            return f"{ack} ||| I'll pencil it out and send an offer. Is {agent_email} still best?"
+        return f"{ack} ||| I'll pencil it out and send an offer. What's the best email?"
 
     def evaluate_inbound(self, fixer: Dict[str, Any], message: str) -> Dict[str, Any]:
         """
@@ -889,8 +884,8 @@ class LaurenEngine:
         # 2. "Who is John" Inquiry (ONLY if the agent explicitly asks about John)
         if re.search(r"\bwho(?:'?s|\s+is)\s+john\b", clean_msg) or re.search(r"\bwho\s+is\s+johnathan\b", clean_msg):
             reply = (
-                "John's my partner, he handles the buying side. The offer in your email is from him, "
-                "and he'll get a contract over once the seller accepts."
+                "John's my partner, he handles the buying side "
+                "||| The offer in your email is from him, ready to contract once accepted. Did it come through okay?"
             )
             return {
                 "action": "SUGGEST",
@@ -908,8 +903,8 @@ class LaurenEngine:
                 else "What's the best email to shoot the offer to?"
             )
             pof_reply = (
-                "Happy to send a POF, takes our bank about 3 days for a fresh one per property. "
-                "||| If the seller entertains it I'll request right away and make it contingent on POF. "
+                "Happy to send a POF, takes our bank about 3 days for a fresh one per property "
+                "||| If seller entertains it I'll request right away and we can make it contingent on POF "
                 f"||| {close_q}"
             )
             next_node = "PENCIL_OUT" if email_match or curr_node == "PENCIL_OUT" else curr_node
@@ -1006,8 +1001,8 @@ class LaurenEngine:
             fixer["current_node"] = "30_DAY_FOLLOWUP"
             fixer["status"] = "30_DAY_FOLLOWUP"
             reply = (
-                "Appreciate it! We'll keep an eye out and check back in a few weeks. "
-                "If anything changes on this one or another project pops up, feel free to reach out anytime."
+                "Appreciate it, we'll check back in a few weeks "
+                "||| Feel free to ping me if anything changes or another fixer pops up."
             )
             return {
                 "action": "SUGGEST",
@@ -1031,13 +1026,13 @@ class LaurenEngine:
             )
             if offer_already_sent:
                 reply = (
-                    "Fair, it's based on the repairs needed and the comps in the email. "
-                    "Where would we need to be for the seller to look at it?"
+                    "Fair, it's based on repairs and the comps in the email "
+                    "||| Where would we need to be for the seller to take a look?"
                 )
             else:
                 reply = (
-                    "Fair, our numbers are based on the repairs needed and local comps. "
-                    "Where would we need to be for the seller to look at it?"
+                    "Fair, our numbers are based on repairs and local comps "
+                    "||| Where would we need to be for the seller to take a look?"
                 )
             return {
                 "action": "SUGGEST",
@@ -1055,9 +1050,9 @@ class LaurenEngine:
         if any(p in clean_msg for p in JUST_SEND_OFFER_PATTERNS):
             agent_email = (fixer.get("agent_email") or "").strip()
             if agent_email:
-                reply = f"Sounds good, I'll get it over to you today. Is {agent_email} the best one?"
+                reply = f"Sounds good, I'll get it over today ||| Is {agent_email} still the best email?"
             else:
-                reply = "Sounds good, I'll get it over to you today. What's the best email to send it to?"
+                reply = "Sounds good, I'll get it over today ||| What's the best email to send it to?"
             fixer["current_node"] = "PENCIL_OUT"
             fixer["status"] = "PENCIL_OUT"
             return {
@@ -1083,7 +1078,9 @@ class LaurenEngine:
             fixer["agent_volunteered_comp"] = cand_amount
             fixer["comp_notes"] = (fixer.get("comp_notes", "") + " | " + note_entry).strip(" |")
             fixer["repair_notes"] = (fixer.get("repair_notes", "") + " | " + note_entry).strip(" |")
-            reply = "That helps, appreciate it. I'll run it with that and get my offer over."
+            agent_email = (fixer.get("agent_email") or "").strip()
+            email_q = f"Is {agent_email} still best?" if agent_email else "What's the best email?"
+            reply = f"That helps, appreciate it ||| I'll plug that in and get my offer over. {email_q}"
             fixer["current_node"] = "PENCIL_OUT"
             fixer["status"] = "PENCIL_OUT"
             return {

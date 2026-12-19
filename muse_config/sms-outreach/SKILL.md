@@ -8,35 +8,35 @@ description: Run Lauren's locked 4-step SMS sequence, process inbound agent repl
 ## Locked 4-Step Sequence (Preserve Verbatim — Do Not Rewrite)
 
 ### Step 1 — Opener (`OPENING_HOOK`)
-Sent to `Ready_for_Outreach` leads via `POST /api/fixers/{fixer_id}/send-sms` (using the lead's `opening_hook`):
-> Hi [first name], this is Lauren. I've been looking at your [address] listing and it could be a good project for us. Anything I should know that isn't in the listing before I run my numbers?
+Sent to `Ready_for_Outreach` leads via `POST /api/fixers/{fixer_id}/send-sms` (using `opening_hook`, keeping `|||` intact):
+> Hi [first name], this is Lauren. Looking at your [street] listing and it might fit our criteria ||| Anything I should know before I run numbers?
 
 ### Step 2 — Follow Up (`FOLLOW_UP` / `VETTING_REPAIRS`)
-Generated automatically by `POST /api/fixers/{fixer_id}/inbound` based on what roof/AC details are already disclosed (acknowledging named issues naturally, e.g. `Got it, roof and AC noted.` — and **automatically skipped to Step 3 `PENCIL_OUT`** if the agent already disclosed roof + AC and confirmed the rest is cosmetic):
+Generated automatically by `POST /api/fixers/{fixer_id}/inbound` (5 Majors Rule: Roof, AC, Plumbing, Electrical, Foundation — asks once for missing majors, skips only if all 5 are already disclosed):
 - Both roof and AC covered:
-  > [Ack] Any other major issues like foundation, electrical or plumbing, or is the rest mostly cosmetic?
+  > [Ack] Any issues with foundation, electrical, or plumbing?
 - Neither roof nor AC covered:
-  > [Ack] How old are the roof and AC, and any other major issues I should factor in?
+  > [Ack] How old are the roof and AC, and any foundation, electrical, or plumbing issues?
 - Roof covered, AC missing:
-  > [Ack] How old is the AC, and any other major issues I should factor in?
+  > [Ack] How old is the AC, and any foundation, electrical, or plumbing issues?
 - AC covered, roof missing:
-  > [Ack] How old is the roof, and any other major issues I should factor in?
+  > [Ack] How old is the roof, and any foundation, electrical, or plumbing issues?
 
 ### Step 3 — Pencil Out (`PENCIL_OUT`)
-Generated automatically by `POST /api/fixers/{fixer_id}/inbound` (acknowledging named issues like `Got it, panel noted.`):
+Generated automatically by `POST /api/fixers/{fixer_id}/inbound`:
 - If `agent_email` is on file:
-  > [Ack] I'll pencil it out and get my offer over. Is [agent_email] still the best email?
+  > [Ack] ||| I'll pencil it out and send an offer. Is [agent_email] still best?
 - If `agent_email` is blank:
-  > [Ack] I'll pencil it out and get my offer over. What's the best email to send it to?
+  > [Ack] ||| I'll pencil it out and send an offer. What's the best email?
 
 ### Step 4 — Offer / Contract Heads-Up (`OFFER_SENT` / `FARBAR_SENT` / `CONTRACT_SENT`)
-Sent immediately after `offer-delivery` dispatches the email (no mid-thread re-introduction):
+Sent immediately after `offer-delivery` dispatches the email (2 tight bubbles, no mid-thread re-intro):
 - **LOI Offer Heads-Up (`OFFER_SENT`):**
-  > Just emailed the offer over on [street] at [offer]k cash as is with the comps attached. Let me know what the seller thinks.
+  > Just emailed the offer on [street] at [offer]k cash as is with comps attached ||| Let me know what the seller thinks.
 - **Direct Contract + Comps Heads-Up (`FARBAR_SENT`):**
-  > Just emailed the contract and comps over for [street] at [offer]k cash as is. Let me know what the seller thinks.
+  > Just emailed the contract and comps for [street] at [offer]k cash as is ||| Let me know what the seller thinks.
 - **PandaDoc Final Contract Heads-Up (`CONTRACT_SENT`):**
-  > Just sent the contract for [street] over through PandaDoc for signature. Looking forward to getting this one closed with you.
+  > Just sent the [street] contract through PandaDoc for signature ||| Let me know if you need anything else to get it wrapped up.
 
 ---
 

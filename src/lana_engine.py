@@ -424,9 +424,9 @@ class LanaEngine:
         eff_close = int(lot.get("close_days") or close_days or 30)
 
         rendered = (
-            f"Hi {agent_name}, Lana here. I'm interested in {street} and can do "
-            f"{format_short_k(offer)} cash as is with a {eff_close} day close. "
-            "Would your seller look at that?"
+            f"Hi {agent_name}, Lana here. Interested in {street} at "
+            f"{format_short_k(offer)} cash as is, {eff_close} day close "
+            "||| Would your seller look at that?"
         )
         return strip_hyphens_for_sms(rendered)
 
@@ -445,7 +445,7 @@ class LanaEngine:
         uw = lot.get("underwriting") or {}
         offer = float(uw.get("offer_price") or uw.get("target_offer") or round(lot.get("list_price", 100000) * 0.60, -2))
 
-        rendered = f"Hi {agent_name}, is {street} still available? Would your client take another look at {format_short_k(offer)}?"
+        rendered = f"Hi {agent_name}, is {street} still available? ||| Would your client take another look at {format_short_k(offer)}?"
         return strip_hyphens_for_sms(rendered)
 
     def generate_friday_sequence(self, lots: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
@@ -473,9 +473,9 @@ class LanaEngine:
         effective_close = int(lot.get("close_days") or close_days or 30)
 
         rendered = (
-            f"Here are the offer terms for {street}: {format_short_k(offer)} cash as is, $2,500 EMD, "
-            f"14 day inspection, {effective_close} day close, good for 3 days. "
-            "Your commission is protected. Let me know what the seller thinks."
+            f"Here are the terms for {street}: {format_short_k(offer)} cash as is, $2,500 EMD, "
+            f"14 day inspection, {effective_close} day close, good for 3 days "
+            "||| Your commission is protected. What does the seller think?"
         )
         return strip_hyphens_for_sms(rendered)
 
@@ -546,10 +546,10 @@ class LanaEngine:
         else:
             offer = float(uw.get("offer_price") or uw.get("target_offer") or round(lot.get("list_price", 100000) * 0.60, -2))
 
-        comps_tail = " with the comps attached" if has_comps else ""
+        comps_tail = " with comps attached" if has_comps else ""
         sms_text = (
-            f"Just emailed the offer over on {street} at {format_short_k(offer)} cash as is{comps_tail}. "
-            "Let me know what the seller thinks."
+            f"Just emailed the offer on {street} at {format_short_k(offer)} cash as is{comps_tail} "
+            "||| Let me know what the seller thinks."
         )
         return strip_hyphens_for_sms(sms_text)
 
@@ -617,21 +617,20 @@ class LanaEngine:
             offer = float(uw.get("offer_price") or uw.get("target_offer") or round(lot.get("list_price", 100000) * 0.60, -2))
 
         sms_text = (
-            f"Just emailed the written offer over on {street} at {format_short_k(offer)} cash as is "
-            "for the seller to review. Let me know what they think."
+            f"Just emailed the written offer on {street} at {format_short_k(offer)} cash as is "
+            "||| Let me know what the seller thinks."
         )
         return strip_hyphens_for_sms(sms_text)
 
     def generate_pandadoc_heads_up_sms(self, lot: Dict[str, Any]) -> str:
         """
-        Locked Pair 2 — Lana PandaDoc Final Contract Heads-Up SMS (post-acceptance only).
-        No mid-thread re-introduction.
+        Locked Pair 2 — Lana PandaDoc Final Contract Heads-Up SMS (2 tight bubbles, no mid-thread re-intro).
         """
         street = format_street_address(lot.get("address") or "the lot")
 
         sms_text = (
-            f"Just sent the contract for {street} over through PandaDoc for signature. "
-            "Looking forward to getting this one closed with you."
+            f"Just sent the {street} contract through PandaDoc for signature "
+            "||| Let me know if you need anything else from us."
         )
         return strip_hyphens_for_sms(sms_text)
 
@@ -725,8 +724,8 @@ class LanaEngine:
                 else "What's the best email to shoot the offer to?"
             )
             pof_reply = (
-                "Happy to send a POF, takes our bank about 3 days for a fresh one per property. "
-                "||| If the seller entertains it I'll request right away and make it contingent on POF. "
+                "Happy to send a POF, takes our bank about 3 days for a fresh one per property "
+                "||| If seller entertains it I'll request right away and we can make it contingent on POF "
                 f"||| {close_q}"
             )
             clean_reply = strip_hyphens_for_sms(pof_reply)
@@ -744,15 +743,16 @@ class LanaEngine:
             or re.search(r'\b(send|email|text)\b.*\b(contract|loi)\b', clean)
         ):
             asked_cash = bool(re.search(r'\b(all\s+cash|cash\s+right|is\s+it\s+cash|cash\s+offer)\b', clean))
-            cash_prefix = "Yes, all cash. " if asked_cash else ""
             agent_email = (lot.get("agent_email") or "").strip()
             last_out = next((m.get("text", "") for m in reversed(lot.get("messages") or []) if m.get("direction") == "OUTBOUND"), "")
             already_offered_email = ("email" in last_out.lower()) or ("email" in clean) or bool(email_match)
 
             if agent_email and already_offered_email:
-                reply = f"{cash_prefix}Sending it over to {agent_email} now."
+                lead = f"Yes, all cash. Sending it to {agent_email} now" if asked_cash else f"Sounds good, sending it to {agent_email} now"
+                reply = f"{lead} ||| Let me know once you get a chance to review with the seller."
             else:
-                reply = f"{cash_prefix}Sounds good. Would you rather get the offer here by text or in your email?"
+                lead = "Yes, all cash" if asked_cash else "Sounds good"
+                reply = f"{lead} ||| Would you rather get the offer here by text or in your email?"
             clean_reply = strip_hyphens_for_sms(reply)
             return {
                 "node": "LANA_SEND_LOI",
@@ -777,7 +777,7 @@ class LanaEngine:
         # 3. Wholesaler / Direct Buyer Vetting -> Tight 2-bubble reply (each bubble <= 120 chars)
         if re.search(r'\b(wholesaler|wholesale|are you the buyer|are you a buyer|who is your client|are they real|who is the builder|real buyer|scam|actual builder|investor)\b', clean):
             reply = (
-                "Nope, we're buyers. Flip, partner, or assign depending on workload. Cash close, commission protected. "
+                "Nope, we're buyers. Flip, partner, or assign depending on workload. Cash close, commission protected "
                 "||| Want me to email the written offer over?"
             )
             clean_reply = strip_hyphens_for_sms(reply)
@@ -789,11 +789,11 @@ class LanaEngine:
                 "action": "BUILDER_CREDIBILITY"
             }
 
-        # 4. Price is Firm / No Lowballs Objection (3-day window, zero ceiling leak)
+        # 4. Price is Firm / No Lowballs Objection (3-day window, zero ceiling leak, 2 tight bubbles)
         if re.search(r'\b(firm|not negotiable|won\'?t take less|won\'?t take lowball|no lowballs?|asking price only|full price|no discounts)\b', clean):
             reply = (
-                f"I respect where your seller wants to be. We have to leave room to build, "
-                f"so we can be at {offer_k} cash with a {close_days} day close, good for 3 days."
+                "I respect where your seller wants to be. We have to leave room to build "
+                f"||| We can do {offer_k} cash, {close_days} day close, good for 3 days. Want me to send it over anyway?"
             )
             clean_reply = strip_hyphens_for_sms(reply)
             return {
@@ -804,11 +804,11 @@ class LanaEngine:
                 "action": "HOLD_FIRM"
             }
 
-        # 5. "Why so low" -> Zero numbers, zero max_payable/basis leak, zero unverified comp claims
+        # 5. "Why so low" -> Zero numbers, zero max_payable/basis leak, 2 tight bubbles
         if re.search(r'\b(why so low|so low|how did you get|breakdown|too low|insulting|explain the price|ridiculous|makes no sense)\b', clean):
             reply = (
-                "Fair question. Lots like this tend to trade under list, and I have to leave room to build. "
-                "Want me to email the written offer so you can present it?"
+                "Fair question, lots like this usually trade under list and we have to leave room to build "
+                "||| Want me to email the written offer so you can present it?"
             )
             clean_reply = strip_hyphens_for_sms(reply)
             return {
@@ -819,11 +819,11 @@ class LanaEngine:
                 "action": "MATH_DROP"
             }
 
-        # 6. Identity -> Local Builder Partner (always ends with a question — no dead air)
+        # 6. Identity -> Local Builder Partner (2 tight bubbles, ends with question)
         if re.search(r'\b(who is this|what company|who are you|who am i speaking with|company are you with|what\'?s your name|have we spoke)\b', clean):
             reply = (
-                f"Hi {agent_name}, this is Lana with Peak Investments. We partner with local home builders "
-                f"to buy buildable infill lots. Would your seller look at {offer_k} cash as is?"
+                f"Hi {agent_name}, Lana with Peak Investments. We partner with local builders on infill lots "
+                f"||| Would your seller look at {offer_k} cash as is?"
             )
             clean_reply = strip_hyphens_for_sms(reply)
             return {
@@ -834,11 +834,11 @@ class LanaEngine:
                 "action": "IDENTITY"
             }
 
-        # 7. Other Buyer Interest (3-day window)
+        # 7. Other Buyer Interest (3-day window, 2 tight bubbles)
         if re.search(r'\b(other offers?|multiple offers?|lot of interest|have an offer|about to go under contract)\b', clean):
             reply = (
-                f"Makes sense. If that buyer stalls on financing or feasibility, we can step in at "
-                f"{offer_k} cash with a {close_days} day close, good for 3 days."
+                f"Makes sense. If that buyer stalls on financing or feasibility, we can step in at {offer_k} cash, {close_days} day close "
+                "||| Want me to keep this offer active for 3 days as a backup?"
             )
             clean_reply = strip_hyphens_for_sms(reply)
             return {
@@ -849,10 +849,10 @@ class LanaEngine:
                 "action": "BACKUP_CASH"
             }
 
-        # Default fallback: reiterate clean offer terms
+        # Default fallback: 2 tight bubbles
         fallback_reply = (
-            f"Thanks for following up {agent_name}. We reviewed the numbers on {street} and are at {offer_k} cash "
-            f"with a {close_days} day close. Let me know if you would like me to get a written offer sent over."
+            f"Thanks for following up {agent_name}. We're at {offer_k} cash, {close_days} day close on {street} "
+            "||| Want me to send a written offer over?"
         )
         clean_fallback = strip_hyphens_for_sms(fallback_reply)
         return {
