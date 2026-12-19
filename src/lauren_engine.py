@@ -1039,10 +1039,10 @@ class LaurenEngine:
                 "reason": "Agent did not see offer email. Sent spam check + resend offer.",
             }
 
-        # 2j. Basic Offer Terms (EMD / closing costs / close timeline / contract type)
+        # 2j. Basic Offer Terms (EMD / closing costs / close timeline / offer)
         if re.search(r'\b(who\s+pays\s+closing|closing\s+costs|how\s+much\s+emd|earnest\s+money|how\s+fast\s+can\s+you\s+close|earliest\s+you\s+can\s+close|what\s+contract|far/?bar|waive\s+financing)\b', clean_msg):
             reply = sanitize_sms_no_hyphens(
-                "All cash, 1% EMD, 7 day inspection, 21 day close, we pay closing costs on FL FAR/BAR AS IS "
+                "All cash, 1% EMD, 7 day inspection, 21 day close, we pay standard closing costs "
                 "||| Want me to email the offer over?"
             )
             return {
