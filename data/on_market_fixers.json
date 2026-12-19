@@ -127,42 +127,17 @@
       "original kitchen and baths"
     ],
     "current_node": "OPENING_HOOK",
-    "status": "Needs_Human",
-    "messages": [
-      {
-        "timestamp": "2026-12-19 08:14:40",
-        "direction": "OUTBOUND",
-        "sender": "Lauren",
-        "text": "Hi John, this is Lauren. Looking at your 123 Test Fixer St listing and it might fit our criteria. Anything I should know before I run numbers?"
-      },
-      {
-        "direction": "INBOUND",
-        "sender": "John Roberts",
-        "text": "Roof Leaks and ac is origianl like 20 years old, inside needs a refresher, seller just turned down 230k offer.",
-        "timestamp": "2026-12-19 08:24:07"
-      },
-      {
-        "timestamp": "2026-12-19 08:24:37",
-        "direction": "OUTBOUND",
-        "sender": "Lauren",
-        "text": "Fair, our numbers are based on the repairs needed and local comps. Where would we need to be for the seller to look at it?"
-      },
-      {
-        "direction": "INBOUND",
-        "sender": "John Roberts",
-        "text": "well it would have to be above 230k if he tuned down 230k already",
-        "timestamp": "2026-12-19 08:28:49"
-      }
-    ],
+    "status": "Ready_for_Outreach",
+    "messages": [],
     "standing_loi_sent": false,
-    "last_interaction": "2026-12-19 08:30:02",
-    "opening_hook": "Hi John, this is Lauren. Looking at your 123 Test Fixer St listing and it might fit our criteria. Anything I should know before I run numbers?",
-    "suggested_reply": "Fair, our numbers are based on the repairs needed and local comps. Where would we need to be for the seller to look at it?",
+    "last_interaction": "",
+    "opening_hook": "Hi John, Lauren here. Looking at 123 Test Fixer St for a flip. Saw the roof note, besides the photos anything else I should know?",
+    "suggested_reply": "",
     "locked": true,
     "repair_notes": "",
     "underwriting_contradiction_flag": false,
     "contradiction_details": [],
-    "needs_human_reason": "Counteroffer received - seller needs above 230k",
+    "needs_human_reason": "",
     "previous_agent_email": "ddealrei@gmail.com",
     "email_updated_note": "Agent provided updated email johngroberts76@gmail.com (was ddealrei@gmail.com)."
   }

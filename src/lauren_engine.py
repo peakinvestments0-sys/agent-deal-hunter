@@ -1080,17 +1080,19 @@ class LaurenEngine:
                 "reason": "Agent asked to just send the offer. Confirmed email address and moved to Pencil Out.",
             }
 
-        # 8. Agent volunteers a lower comp number (ONLY if strictly lower than our current ARV; note only, NEVER overwrite ARV)
+        # 8. Agent volunteers a lower comp number (ONLY if strictly lower than our current ARV AND explicitly about comps/ARV, never "turned down 230k offer")
         cand_amount = self._extract_dollar_amount(message)
         has_comp_word = bool(re.search(
             r'\b(comps?|arv|resale|worth|sell for|list for|fixed up|renovated|sold for|going for|market)\b',
             clean_msg,
         ))
+        is_prior_offer_mention = bool(re.search(r'\b(turned down|rejected|offer|wants|asking)\b', clean_msg))
         if (
             cand_amount is not None
             and our_arv > 0
             and cand_amount < our_arv
-            and (has_comp_word or cand_amount >= (our_arv * 0.50))
+            and has_comp_word
+            and not is_prior_offer_mention
         ):
             note_entry = f"Agent volunteered lower comp: ${cand_amount:,.0f} ({message.strip()})"
             fixer["agent_volunteered_comp"] = cand_amount
