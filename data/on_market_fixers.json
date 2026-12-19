@@ -20,7 +20,7 @@
     "remarks": "TEST FIXER PROPERTY \u2014 Needs full cosmetic rehab, roof 2006, original kitchen and baths, cash investor special.",
     "agent_name": "John Roberts",
     "agent_phone": "4074761608",
-    "agent_email": "ddealrei@gmail.com",
+    "agent_email": "peakinvestments0@gmail.com",
     "brokerage": "407 Flips",
     "underwriting": {
       "arv": 335000,
@@ -126,19 +126,76 @@
       "2006 roof",
       "original kitchen and baths"
     ],
-    "current_node": "OPENING_HOOK",
-    "status": "Ready_for_Outreach",
-    "messages": [],
+    "current_node": "OFFER_SENT",
+    "status": "OFFER_SENT",
+    "messages": [
+      {
+        "timestamp": "2026-12-19 09:16:41",
+        "direction": "OUTBOUND",
+        "sender": "Lauren",
+        "text": "Hi John, Lauren here. Looking at 123 Test Fixer St for a flip. Saw the roof note, besides the photos anything else I should know?"
+      },
+      {
+        "direction": "INBOUND",
+        "sender": "John Roberts",
+        "text": "Its an older home so the usual, also the electrical panel was recently replaced but the Water heater is original so it will need to be replced, needs cosmetic updates as you can see. Bring your highest and best",
+        "timestamp": "2026-12-19 10:38:01"
+      },
+      {
+        "timestamp": "2026-12-19 10:38:39",
+        "direction": "OUTBOUND",
+        "sender": "Lauren",
+        "text": "Got panel & water heater. How old is the AC, and any foundation, electrical, or plumbing issues?"
+      },
+      {
+        "direction": "INBOUND",
+        "sender": "John Roberts",
+        "text": "It hasnt been inspected but as far as I know that is all ok, its a probate so its not currently occupied",
+        "timestamp": "2026-12-19 10:57:42"
+      },
+      {
+        "timestamp": "2026-12-19 10:59:01",
+        "direction": "OUTBOUND",
+        "sender": "Lauren",
+        "text": "Got it, appreciate the details"
+      },
+      {
+        "timestamp": "2026-12-19 10:59:01",
+        "direction": "OUTBOUND",
+        "sender": "Lauren",
+        "text": "I'll pencil it out and send an offer. Is ddealrei@gmail.com still best?"
+      },
+      {
+        "direction": "INBOUND",
+        "sender": "John Roberts",
+        "text": "actually no send it to peakinvestments0@gmail.com that one is better i check it more",
+        "timestamp": "2026-12-19 11:00:16"
+      },
+      {
+        "timestamp": "2026-12-19 11:03:06",
+        "direction": "OUTBOUND",
+        "sender": "Lauren",
+        "text": "Just emailed the offer on 123 Test Fixer St at 203.9k cash as is with comps attached"
+      },
+      {
+        "timestamp": "2026-12-19 11:03:06",
+        "direction": "OUTBOUND",
+        "sender": "Lauren",
+        "text": "Let me know what the seller thinks."
+      }
+    ],
     "standing_loi_sent": false,
-    "last_interaction": "",
+    "last_interaction": "2026-12-19 11:03:06",
     "opening_hook": "Hi John, Lauren here. Looking at 123 Test Fixer St for a flip. Saw the roof note, besides the photos anything else I should know?",
-    "suggested_reply": "",
+    "suggested_reply": "Just emailed the offer on 123 Test Fixer St at 203.9k cash as is with comps attached ||| Let me know what the seller thinks.",
     "locked": true,
-    "repair_notes": "",
-    "underwriting_contradiction_flag": false,
-    "contradiction_details": [],
+    "repair_notes": "Its an older home so the usual, also the electrical panel was recently replaced but the Water heater is original so it will need to be replced, needs cosmetic updates as you can see. Bring your highest and best | It hasnt been inspected but as far as I know that is all ok, its a probate so its not currently occupied | actually no send it to peakinvestments0@gmail.com that one is better i check it more",
+    "underwriting_contradiction_flag": true,
+    "contradiction_details": [
+      "Agent reported Electrical panel or wiring updated. Verify rewiring line item."
+    ],
     "needs_human_reason": "",
     "previous_agent_email": "ddealrei@gmail.com",
-    "email_updated_note": "Agent provided updated email johngroberts76@gmail.com (was ddealrei@gmail.com)."
+    "email_updated_note": "Agent provided updated email peakinvestments0@gmail.com (was ddealrei@gmail.com)."
   }
 ]

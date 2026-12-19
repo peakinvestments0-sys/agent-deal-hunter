@@ -2792,12 +2792,14 @@ def send_lana_loi_email_endpoint(lot_id: str, req: SendLotLoiEmailRequest):
     heads_up_sms = lana_engine.generate_loi_heads_up_sms(lot, offer_override=offer_val)
     if phone:
         sms_res = send_sms(phone=phone, message=heads_up_sms, agent_id=lot_id, metadata={"desk": "LANA", "trigger": "loi_heads_up"})
-        lot.setdefault("messages", []).append({
-            "direction": "OUTBOUND",
-            "sender": "Lana",
-            "text": heads_up_sms,
-            "timestamp": time.strftime("%Y-%m-%d %H:%M:%S")
-        })
+        sent_bubbles = (sms_res.get("bubbles") if isinstance(sms_res, dict) and sms_res.get("bubbles") else [heads_up_sms])
+        for b_text in sent_bubbles:
+            lot.setdefault("messages", []).append({
+                "direction": "OUTBOUND",
+                "sender": "Lana",
+                "text": b_text,
+                "timestamp": time.strftime("%Y-%m-%d %H:%M:%S")
+            })
 
     lot["loi_sent"] = True
     lot["status"] = "LOI_SENT"

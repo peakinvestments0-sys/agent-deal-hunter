@@ -789,9 +789,15 @@ class LanaEngine:
             }
 
         # 3. Wholesaler / Direct Buyer Vetting -> Tight 2-bubble reply (each bubble <= 120 chars)
+        # Also answer inspection period if asked in the same message (e.g. "how long of an inspection, are you a builder?")
+        asked_inspection = bool(re.search(r'\b(inspection|due\s+diligence|feasibility)\b', clean))
+        insp_prefix = "14 day inspection to verify plans with the city. " if asked_inspection else ""
         if re.search(r'\b(wholesaler|wholesale|are you the buyer|are you a buyer|who is your client|are they real|who is the builder|real buyer|scam|actual builder|investor)\b', clean):
             reply = (
-                "Nope, we're buyers. Flip, partner, or assign depending on workload. Cash close, commission protected "
+                f"{insp_prefix}Nope, we're buyers. Flip, partner, or assign depending on workload. Cash close, commission protected "
+                "||| Want me to email the written offer over?"
+            ) if not asked_inspection else (
+                f"{insp_prefix}Nope, we're buyers, cash close & commission protected "
                 "||| Want me to email the written offer over?"
             )
             clean_reply = strip_hyphens_for_sms(reply)
@@ -801,6 +807,21 @@ class LanaEngine:
                 "reply_text": clean_reply,
                 "suggested_reply": clean_reply,
                 "action": "BUILDER_CREDIBILITY"
+            }
+
+        # 3b. Standalone Inspection Period Question
+        if asked_inspection:
+            reply = (
+                "14 day inspection to verify building plans with the city "
+                "||| Want me to email the written offer over?"
+            )
+            clean_reply = strip_hyphens_for_sms(reply)
+            return {
+                "node": "LANA_INSPECTION_ANSWERED",
+                "status": "INSPECTION_ANSWERED",
+                "reply_text": clean_reply,
+                "suggested_reply": clean_reply,
+                "action": "INSPECTION_REPLY"
             }
 
         # 4. Price is Firm / No Lowballs Objection (3-day window, zero ceiling leak, 2 tight bubbles)

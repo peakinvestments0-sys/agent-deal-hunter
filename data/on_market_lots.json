@@ -13,7 +13,7 @@
     "zoning": "Residential",
     "agent_name": "John Roberts",
     "agent_phone": "4075042503",
-    "agent_email": "vacantlots407@gmail.com",
+    "agent_email": "johngroberts76@gmail.com",
     "brokerage": "407 Flips",
     "remarks": "TEST LOT - FAKE - DO NOT SEND TO REAL AGENT. Test contact only.",
     "redfin_url": "",
@@ -78,15 +78,78 @@
         }
       ]
     },
-    "current_node": "DRAFT_PENDING_REVIEW",
-    "status": "QUALIFIED",
+    "current_node": "LANA_GENERAL_REPLY",
+    "status": "LOI_SENT",
     "created_at": "2026-11-30 18:23:46",
-    "messages": [],
-    "last_outbound_date": "",
-    "loi_sent": false,
+    "messages": [
+      {
+        "direction": "OUTBOUND",
+        "sender": "Lana",
+        "text": "Hi John, Lana here. Interested in 123 Test Lot St at 60k cash, 30 day close. Would your seller look at that?",
+        "timestamp": "2026-12-19 09:18:04"
+      },
+      {
+        "direction": "INBOUND",
+        "sender": "John Roberts",
+        "text": "how ;long of an inspection do you need, are you a builder or investor?",
+        "timestamp": "2026-12-19 10:38:03"
+      },
+      {
+        "direction": "OUTBOUND",
+        "sender": "Lana",
+        "text": "Nope, we're buyers. Flip, partner, or assign depending on workload. Cash close, commission protected",
+        "timestamp": "2026-12-19 10:39:48"
+      },
+      {
+        "direction": "OUTBOUND",
+        "sender": "Lana",
+        "text": "Want me to email the written offer over?",
+        "timestamp": "2026-12-19 10:39:48"
+      },
+      {
+        "direction": "INBOUND",
+        "sender": "John Roberts",
+        "text": "Yes send me an offer but send it johngrobert76@gmail.com my other email isnt accepting emails right now. You can text it also",
+        "timestamp": "2026-12-19 10:57:41"
+      },
+      {
+        "direction": "OUTBOUND",
+        "sender": "Lana",
+        "text": "Sounds good, sending it to johngrobert76@gmail.com now",
+        "timestamp": "2026-12-19 11:00:13"
+      },
+      {
+        "direction": "OUTBOUND",
+        "sender": "Lana",
+        "text": "Let me know once you get a chance to review with the seller.",
+        "timestamp": "2026-12-19 11:00:13"
+      },
+      {
+        "direction": "OUTBOUND",
+        "sender": "Lana",
+        "text": "Just emailed the offer on 123 Test Lot St at 60k cash with comps attached ||| Let me know what the seller thinks.",
+        "timestamp": "2026-12-19 11:01:32"
+      },
+      {
+        "direction": "INBOUND",
+        "sender": "John Roberts",
+        "text": "i mean johngroberts76@gmail.com I gave you wrong address sorry",
+        "timestamp": "2026-12-19 11:05:35"
+      },
+      {
+        "direction": "OUTBOUND",
+        "sender": "Lana",
+        "text": "Just emailed the offer on 123 Test Lot St at 60k cash with comps attached ||| Let me know what the seller thinks.",
+        "timestamp": "2026-12-19 11:07:07"
+      }
+    ],
+    "last_outbound_date": "2026-12-19 11:07:07",
+    "loi_sent": true,
     "locked": true,
-    "last_interaction": "",
-    "suggested_reply": "",
-    "needs_human_reason": ""
+    "last_interaction": "2026-12-19 11:05:35",
+    "suggested_reply": "Thanks for following up John. We're at 60k cash, 30 day close on 123 Test Lot St ||| Want me to send a written offer over?",
+    "needs_human_reason": "",
+    "previous_agent_email": "johngrobert76@gmail.com",
+    "email_updated_note": "Agent provided updated email johngroberts76@gmail.com (was johngrobert76@gmail.com)."
   }
 ]

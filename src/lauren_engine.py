@@ -814,22 +814,31 @@ class LaurenEngine:
         roof_known = "roof" not in missing
         ac_known = "ac" not in missing
         other_missing = [m for m in ("foundation", "electrical", "plumbing") if m in missing]
+        if len(other_missing) == 1:
+            others_str = other_missing[0]
+            others_q = f"any {others_str} issues?"
+        elif len(other_missing) == 2:
+            others_str = f"{other_missing[0]} or {other_missing[1]}"
+            others_q = f"any {others_str} issues?"
+        elif len(other_missing) == 3:
+            others_str = f"{other_missing[0]}, {other_missing[1]}, or {other_missing[2]}"
+            others_q = f"any {others_str} issues?"
+        else:
+            others_str = ""
+            others_q = ""
 
         if roof_known and ac_known:
-            if other_missing:
-                if len(other_missing) == 1:
-                    others_str = other_missing[0]
-                elif len(other_missing) == 2:
-                    others_str = f"{other_missing[0]} or {other_missing[1]}"
-                else:
-                    others_str = f"{other_missing[0]}, {other_missing[1]}, or {other_missing[2]}"
+            if others_str:
                 return f"{ack} Any issues with {others_str}?"
             return f"{ack} Any other major issues I should factor in?"
         if not roof_known and not ac_known:
-            return f"{ack} How old are the roof and AC, and any foundation, electrical, or plumbing issues?"
+            tail = f", and {others_q}" if others_q else "?"
+            return f"{ack} How old are the roof and AC{tail}"
         if roof_known and not ac_known:
-            return f"{ack} How old is the AC, and any foundation, electrical, or plumbing issues?"
-        return f"{ack} How old is the roof, and any foundation, electrical, or plumbing issues?"
+            tail = f", and {others_q}" if others_q else "?"
+            return f"{ack} How old is the AC{tail}"
+        tail = f", and {others_q}" if others_q else "?"
+        return f"{ack} How old is the roof{tail}"
 
     def _build_pencil_out_reply(self, fixer: Dict[str, Any], message: str = "") -> str:
         """
