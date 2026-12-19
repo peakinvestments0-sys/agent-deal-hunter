@@ -2011,7 +2011,7 @@ def send_fixer_sms_endpoint(fixer_id: str, req: SendFixerSmsRequest):
             "sender": "Lauren",
             "text": b_text
         })
-    if fixer.get("status") not in ("OFFER_SENT", "FARBAR_SENT", "CONTRACT_SENT"):
+    if fixer.get("status") not in ("OFFER_SENT", "FARBAR_SENT", "CONTRACT_SENT", "Needs_Human"):
         fixer["status"] = "OUTREACH_SENT"
     fixer["last_interaction"] = time.strftime("%Y-%m-%d %H:%M:%S")
     save_fixers(fixers)
@@ -2088,7 +2088,7 @@ def send_fixer_standing_loi_endpoint(fixer_id: str):
         "text": sms_text
     })
 
-    if fixer.get("status") not in ("OFFER_SENT", "FARBAR_SENT", "CONTRACT_SENT"):
+    if fixer.get("status") not in ("OFFER_SENT", "FARBAR_SENT", "CONTRACT_SENT", "Needs_Human"):
         fixer["status"] = "OUTREACH_SENT"
     fixer["last_interaction"] = time.strftime("%Y-%m-%d %H:%M:%S")
     save_fixers(fixers)
@@ -2714,11 +2714,12 @@ def send_lana_sms_endpoint(lot_id: str, req: SendLotSmsRequest):
             "timestamp": time.strftime("%Y-%m-%d %H:%M:%S")
         })
     lot["last_outbound_date"] = time.strftime("%Y-%m-%d %H:%M:%S")
-    if "offer" in msg_to_send.lower() or "loi" in msg_to_send.lower():
-        lot["status"] = "LOI_OFFER_SENT"
-        lot["loi_sent"] = True
-    else:
-        lot["status"] = "OUTREACH_SENT"
+    if lot.get("status") != "Needs_Human":
+        if "offer" in msg_to_send.lower() or "loi" in msg_to_send.lower():
+            lot["status"] = "LOI_OFFER_SENT"
+            lot["loi_sent"] = True
+        else:
+            lot["status"] = "OUTREACH_SENT"
     
     save_lots(lots)
     return {"status": "success", "sms_res": sms_res, "lot": lot}

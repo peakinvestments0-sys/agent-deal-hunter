@@ -776,16 +776,20 @@ class LanaEngine:
                 "action": "DISPATCH_WRITTEN_LOI"
             }
 
-        # 2. Agent Counters / Negotiates -> Escalate to Needs_Human (never leak ceiling or auto-bump price)
-        if re.search(r'\b(counter|can you do|come up|raise|bump|better|closer|meet in the middle|seller wants more|too low can you)\b', clean):
+        # 2. Agent Counters / Negotiates -> Send holding reply + Escalate to Needs_Human (never leak ceiling or auto-bump)
+        if re.search(r'\b(counter|can you do|come up|raise|bump|better|closer|meet in the middle|seller wants|needs above|too low can you)\b', clean):
             lot["needs_human_reason"] = f"Counteroffer received: {inbound_text.strip()[:120]}"
+            holding_reply = strip_hyphens_for_sms(
+                "I'm tight on my numbers, let me sharpen my pencil and see if we can get closer "
+                "||| I'll get back to you on that shortly."
+            )
             return {
                 "node": "NEEDS_HUMAN",
                 "status": "Needs_Human",
-                "reply_text": "",
-                "suggested_reply": "",
+                "reply_text": holding_reply,
+                "suggested_reply": holding_reply,
                 "needs_human_reason": lot["needs_human_reason"],
-                "action": "ESCALATE_HUMAN"
+                "action": "HOLDING_REPLY_AND_ESCALATE"
             }
 
         # 3. Wholesaler / Direct Buyer Vetting -> Tight 2-bubble reply (each bubble <= 120 chars)

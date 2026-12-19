@@ -70,7 +70,7 @@ Sent immediately after `offer-delivery` dispatches the email (2 tight bubbles, n
    - **Opt-out** (`stop`, `unsubscribe`, `remove`, `wrong number`, `do not contact`, hostility) → call `POST /api/fixers/{fixer_id}/inbound` so global opt-out logs and status becomes `DEAD`. Send **no** reply.
    - **Call request** (`call me`, `give me a call`, `let's talk on the phone`) → set status `Needs_Human` with reason `"Agent requested phone call"`. Send **no** reply.
    - **Complaint** → set status `Needs_Human` with reason `"Agent complaint"`. Send **no** reply.
-   - **Counteroffer** (`seller wants $X`, `can you do $X`, `come up to $X`) → set status `Needs_Human` with reason `"Counteroffer received"`. Send **no** reply.
+   - **Counteroffer** (`seller wants $X`, `can you do $X`, `come up to $X`) → call `POST /api/fixers/{fixer_id}/inbound`, send the returned 2-bubble holding reply verbatim (`I'm tight on my numbers, let me sharpen my pencil...`), and leave status `Needs_Human` for John.
    - *(Note: **POF requests** and **new email addresses** are NOT `Needs_Human` stops — process them through `/api/fixers/{fixer_id}/inbound`, which auto-saves any new email and returns the locked 3-day bank POF reply verbatim.)*
 2. **If agent confirms or provides an email address while in `PENCIL_OUT`:**
    - Save email via `POST /api/fixers/{fixer_id}/email` if new.

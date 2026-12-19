@@ -42,7 +42,7 @@ Match inbound messages from `GET /api/inbox` to Lana lots by comparing `sender_p
    - **Opt-out** (`stop`, `unsubscribe`, `remove`, `wrong number`, `do not contact`, hostility) → call `POST /api/lana/lots/{lot_id}/inbound` and send **no** reply.
    - **Call request** (`call me`, `give me a call`, `let's talk on the phone`) → stop texting and alert John (`Needs_Human`).
    - **Complaint** → stop texting and alert John (`Needs_Human`).
-   - **Specific Seller Counteroffer** (`seller wants $X`, `can you do $X`) → stop texting and alert John (`Needs_Human`)—never negotiate or bump price on your own unless John approves.
+   - **Specific Seller Counteroffer** (`seller wants $X`, `can you do $X`, `come up`) → call `POST /api/lana/lots/{lot_id}/inbound`, send the returned 2-bubble holding reply verbatim (`I'm tight on my numbers, let me sharpen my pencil...`), and leave status `Needs_Human` for John—never negotiate or bump price on your own.
 2. **Contact Updates:**
    - If the agent provides an email address → save immediately via `POST /api/lana/lots/{lot_id}/email` (`{ "email": "..." }`).
    - If the agent provides a direct phone → save via `POST /api/lana/lots/{lot_id}/phone` (`{ "phone": "..." }`).

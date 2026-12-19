@@ -944,6 +944,22 @@ class LaurenEngine:
                 "reason": "Agent requested POF. Sent tight 3-bubble POF + contingency reply with closing question.",
             }
 
+        # 2c. Counteroffer -> Send holding reply + Escalate to Needs_Human (never auto-bump or leave agent on read)
+        if re.search(r'\b(counter|can you do|come up|raise|bump|meet in the middle|seller wants|needs above|have to be above|closer to)\b', clean_msg):
+            fixer["status"] = "Needs_Human"
+            fixer["needs_human_reason"] = f"Counteroffer received: {message.strip()[:120]}"
+            holding_reply = sanitize_sms_no_hyphens(
+                "I'm tight on my numbers, let me sharpen my pencil and see if we can get closer "
+                "||| I'll get back to you on that shortly."
+            )
+            return {
+                "action": "HOLDING_REPLY_AND_ESCALATE",
+                "reply_text": holding_reply,
+                "node": "NEEDS_HUMAN",
+                "needs_human_reason": fixer["needs_human_reason"],
+                "reason": "Counteroffer received. Sent holding reply and flagged Needs_Human for John.",
+            }
+
         # 3 & 4. Identity / Investor / Wholesaler / Representation Inquiry (bubble-split with |||, ALWAYS ends with a question)
         asked_identity = any(
             w in clean_msg
