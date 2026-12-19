@@ -2,7 +2,7 @@
   "enabled": true,
   "frequency": "once",
   "run_times": [
-    "18:04",
+    "07:30",
     "13:30"
   ],
   "rotation_mode": "next_city",
@@ -31,5 +31,5 @@
       "last_count": 0
     }
   ],
-  "max_listings_per_run": 3
+  "max_listings_per_run": 15
 }
