@@ -960,6 +960,146 @@ class LaurenEngine:
                 "reason": "Counteroffer received. Sent holding reply and flagged Needs_Human for John.",
             }
 
+        # 2d. Hard / Non-Refundable EMD or Zero-Day Inspection -> Immediate Needs_Human (never auto-commit!)
+        if re.search(r'\b(non[- ]?refundable|hard\s+emd|hard\s+earnest|zero[- ]?day\s+inspection|0[- ]?day\s+inspection|no\s+inspection|waive\s+inspection)\b', clean_msg):
+            fixer["status"] = "Needs_Human"
+            fixer["needs_human_reason"] = f"Hard EMD / no-inspection request: {message.strip()[:120]}"
+            return {
+                "action": "ESCALATE_HUMAN",
+                "reply_text": "",
+                "node": "NEEDS_HUMAN",
+                "needs_human_reason": fixer["needs_human_reason"],
+                "reason": "Hard EMD or zero-day inspection requested. Escalated to Needs_Human.",
+            }
+
+        # 2e. Foreclosure / Auction -> Priority holding reply + Needs_Human
+        if re.search(r'\b(foreclos(?:ure|ing)|auction\s+date|sheriff\s+sale|pre[- ]?foreclosure|short\s+sale)\b', clean_msg):
+            fixer["status"] = "Needs_Human"
+            fixer["needs_human_reason"] = f"Foreclosure / auction priority: {message.strip()[:120]}"
+            fixer["repair_notes"] = (fixer.get("repair_notes", "") + " | " + message).strip(" |")
+            reply = sanitize_sms_no_hyphens("We can close fast cash ahead of auction ||| When's the auction date?")
+            return {
+                "action": "HOLDING_REPLY_AND_ESCALATE",
+                "reply_text": reply,
+                "node": "NEEDS_HUMAN",
+                "needs_human_reason": fixer["needs_human_reason"],
+                "reason": "Foreclosure detected. Asked auction date and escalated to Needs_Human.",
+            }
+
+        # 2f. Sold / Closed / Off-Market -> Clean close + DEAD
+        if re.search(r'\b(already\s+sold|just\s+sold|it\s+sold|closed\s+already|off\s+the\s+market|off\s+market|took\s+it\s+off|withdrawn|no\s+longer\s+available|pulled\s+it)\b', clean_msg):
+            fixer["status"] = "DEAD"
+            fixer["current_node"] = "DEAD"
+            reply = sanitize_sms_no_hyphens(
+                "Appreciate the heads up ||| Feel free to ping me if another fixer comes across your desk."
+            )
+            return {
+                "action": "SUGGEST",
+                "reply_text": reply,
+                "node": "DEAD",
+                "reason": "Listing sold or off-market. Sent polite close and marked DEAD.",
+            }
+
+        # 2g. Back on Market (BOM) / Buyer Fell Through -> Goldmine question
+        if re.search(r'\b(back\s+on\s+(?:the\s+)?market|fell\s+through|buyer\s+walked|buyer\s+backed\s+out|deal\s+fell\s+apart)\b', clean_msg):
+            fixer["repair_notes"] = (fixer.get("repair_notes", "") + " | " + message).strip(" |")
+            reply = sanitize_sms_no_hyphens(
+                "Good to know ||| Did the last buyer fall through on financing or inspection?"
+            )
+            return {
+                "action": "SUGGEST",
+                "reply_text": reply,
+                "node": curr_node,
+                "reason": "Back-on-market signal detected. Asked why prior buyer fell through.",
+            }
+
+        # 2h. Already Pending / Under Contract -> Backup offer pitch
+        if re.search(r'\b(already\s+pending|under\s+contract|in\s+escrow|accepted\s+an\s+offer|pending\s+right\s+now)\b', clean_msg):
+            fixer["status"] = "BACKUP_POSITIONED"
+            reply = sanitize_sms_no_hyphens(
+                "Got it, thanks for the heads up ||| If that buyer falls through, want us to stay in as a cash backup?"
+            )
+            return {
+                "action": "SUGGEST",
+                "reply_text": reply,
+                "node": "BACKUP_POSITIONED",
+                "reason": "Listing pending/under contract. Positioned as cash backup.",
+            }
+
+        # 2i. "Didn't get the email" -> Spam nudge + resend check
+        if re.search(r"\b(didn'?t\s+get\s+(?:the\s+)?email|never\s+got\s+(?:the\s+)?email|no\s+email|haven'?t\s+seen\s+(?:the\s+)?email|not\s+in\s+my\s+inbox|resend\s+(?:the\s+)?email)\b", clean_msg):
+            reply = sanitize_sms_no_hyphens(
+                "Check spam for Johnathan Roberts (john@407flips.com) "
+                "||| Still nothing? Confirm the best email and I'll resend it now."
+            )
+            return {
+                "action": "SUGGEST",
+                "reply_text": reply,
+                "node": curr_node,
+                "reason": "Agent did not see offer email. Sent spam check + resend offer.",
+            }
+
+        # 2j. Basic Offer Terms (EMD / closing costs / close timeline / contract type)
+        if re.search(r'\b(who\s+pays\s+closing|closing\s+costs|how\s+much\s+emd|earnest\s+money|how\s+fast\s+can\s+you\s+close|earliest\s+you\s+can\s+close|what\s+contract|far/?bar|waive\s+financing)\b', clean_msg):
+            reply = sanitize_sms_no_hyphens(
+                "All cash, 1% EMD, 7 day inspection, 21 day close, we pay closing costs on FL FAR/BAR AS IS "
+                "||| Want me to email the offer over?"
+            )
+            return {
+                "action": "SUGGEST",
+                "reply_text": reply,
+                "node": curr_node,
+                "reason": "Answered basic Lauren offer terms (1% EMD, 7d, 21d, buyer pays closing).",
+            }
+
+        # 2k. Ambiguous / "Which property?" / "?"
+        if clean_msg in ("?", "??", "what", "what?", "huh", "huh?", "offer?") or re.search(r'\b(which\s+property|which\s+house|which\s+one|which\s+listing|what\s+address)\b', clean_msg):
+            next_q = "Besides what's in the photos, anything else I should know about?" if curr_node in ["OPENING_HOOK", "NEW", None, ""] else "Want me to email our offer over?"
+            reply = sanitize_sms_no_hyphens(f"Sorry, texting about your {street} listing ||| {next_q}")
+            return {
+                "action": "SUGGEST",
+                "reply_text": reply,
+                "node": curr_node,
+                "reason": "Clarified subject street address on ambiguous reply.",
+            }
+
+        # 2l. "Let me talk to the seller / I'll get back to you" (when no repair details given)
+        if not extract_disclosed_items(message) and re.search(r"\b(talk\s+to\s+(?:the\s+|my\s+)?seller|check\s+with\s+(?:the\s+|my\s+)?seller|present\s+it\s+to|i'?ll\s+get\s+back\s+to\s+you|let\s+you\s+know\s+what\s+(?:they|he|she)\s+say)\b", clean_msg):
+            reply = sanitize_sms_no_hyphens(
+                "Sounds good, appreciate you presenting it ||| I'll check back in a couple days if I don't hear from you."
+            )
+            return {
+                "action": "SUGGEST",
+                "reply_text": reply,
+                "node": curr_node,
+                "reason": "Agent presenting to seller. Sent clean polite follow-up hold.",
+            }
+
+        # 2m. Liens / Code Violations or Probate (lightweight ack + keep flow moving without stalling)
+        if not extract_disclosed_items(message) and re.search(r'\b(code\s+violation|open\s+permit|municipal\s+lien|tax\s+lien|liens?)\b', clean_msg):
+            fixer["repair_notes"] = (fixer.get("repair_notes", "") + " | " + message).strip(" |")
+            next_step = self._build_pencil_out_reply(fixer) if curr_node in ["FOLLOW_UP", "PENCIL_OUT"] else "How are the roof, AC, and major systems looking?"
+            next_tail = next_step.split("|||")[-1].strip()
+            reply = sanitize_sms_no_hyphens(f"Liens aren't a dealbreaker, title clears them at closing ||| {next_tail}")
+            return {
+                "action": "SUGGEST",
+                "reply_text": reply,
+                "node": curr_node,
+                "reason": "Logged lien/code violation note and kept conversation moving.",
+            }
+
+        if not extract_disclosed_items(message) and re.search(r'\b(probate|estate\s+sale|heirs?)\b', clean_msg):
+            fixer["repair_notes"] = (fixer.get("repair_notes", "") + " | " + message).strip(" |")
+            next_step = self._build_pencil_out_reply(fixer) if curr_node in ["FOLLOW_UP", "PENCIL_OUT"] else "How are the roof, AC, and major systems looking?"
+            next_tail = next_step.split("|||")[-1].strip()
+            reply = sanitize_sms_no_hyphens(f"Probate is no problem, we're flexible on closing ||| {next_tail}")
+            return {
+                "action": "SUGGEST",
+                "reply_text": reply,
+                "node": curr_node,
+                "reason": "Logged probate note and kept conversation moving.",
+            }
+
         # 3 & 4. Identity / Investor / Wholesaler / Representation Inquiry (bubble-split with |||, ALWAYS ends with a question)
         asked_identity = any(
             w in clean_msg

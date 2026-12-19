@@ -749,6 +749,149 @@ class LanaEngine:
                 "action": "POF_REPLY"
             }
 
+        # 0d. Hard / Non-Refundable EMD or Zero-Day Inspection -> Immediate Needs_Human
+        if re.search(r'\b(non[- ]?refundable|hard\s+emd|hard\s+earnest|zero[- ]?day\s+inspection|0[- ]?day\s+inspection|no\s+inspection|waive\s+inspection)\b', clean):
+            lot["needs_human_reason"] = f"Hard EMD / no-inspection request: {inbound_text.strip()[:120]}"
+            return {
+                "node": "NEEDS_HUMAN",
+                "status": "Needs_Human",
+                "reply_text": "",
+                "suggested_reply": "",
+                "needs_human_reason": lot["needs_human_reason"],
+                "action": "ESCALATE_HUMAN"
+            }
+
+        # 0e. Foreclosure / Tax Deed / Auction -> Priority holding reply + Needs_Human
+        if re.search(r'\b(foreclos(?:ure|ing)|tax\s+deed|auction\s+date|sheriff\s+sale|pre[- ]?foreclosure)\b', clean):
+            lot["needs_human_reason"] = f"Foreclosure / auction priority: {inbound_text.strip()[:120]}"
+            reply = strip_hyphens_for_sms("We can close fast cash ahead of auction ||| When's the auction date?")
+            return {
+                "node": "NEEDS_HUMAN",
+                "status": "Needs_Human",
+                "reply_text": reply,
+                "suggested_reply": reply,
+                "needs_human_reason": lot["needs_human_reason"],
+                "action": "HOLDING_REPLY_AND_ESCALATE"
+            }
+
+        # 0f. Sold / Closed / Off-Market -> Clean close + DEAD
+        if re.search(r'\b(already\s+sold|just\s+sold|it\s+sold|closed\s+already|off\s+the\s+market|off\s+market|took\s+it\s+off|withdrawn|no\s+longer\s+available|pulled\s+it)\b', clean):
+            reply = strip_hyphens_for_sms(
+                "Appreciate the heads up ||| Feel free to ping me if another lot comes across your desk."
+            )
+            return {
+                "node": "DEAD",
+                "status": "DEAD",
+                "reply_text": reply,
+                "suggested_reply": reply,
+                "action": "SOLD_OFF_MARKET"
+            }
+
+        # 0g. Back on Market (BOM) / Buyer Fell Through -> Goldmine question
+        if re.search(r'\b(back\s+on\s+(?:the\s+)?market|fell\s+through|buyer\s+walked|buyer\s+backed\s+out|deal\s+fell\s+apart)\b', clean):
+            reply = strip_hyphens_for_sms(
+                "Good to know ||| Did the last buyer fall through on financing or inspection?"
+            )
+            return {
+                "node": "LANA_BOM_INQUIRY",
+                "status": "BOM_ACTIVE",
+                "reply_text": reply,
+                "suggested_reply": reply,
+                "action": "BOM_QUESTION"
+            }
+
+        # 0h. Already Pending / Under Contract -> Backup offer pitch
+        if re.search(r'\b(already\s+pending|under\s+contract|in\s+escrow|accepted\s+an\s+offer|pending\s+right\s+now)\b', clean):
+            reply = strip_hyphens_for_sms(
+                "Got it, thanks for the heads up ||| If that buyer falls through, want us to stay in as a cash backup?"
+            )
+            return {
+                "node": "LANA_BACKUP",
+                "status": "BACKUP_POSITIONED",
+                "reply_text": reply,
+                "suggested_reply": reply,
+                "action": "BACKUP_CASH"
+            }
+
+        # 0i. "Didn't get the email" -> Spam nudge + resend check
+        if re.search(r"\b(didn'?t\s+get\s+(?:the\s+)?email|never\s+got\s+(?:the\s+)?email|no\s+email|haven'?t\s+seen\s+(?:the\s+)?email|not\s+in\s+my\s+inbox|resend\s+(?:the\s+)?email)\b", clean):
+            reply = strip_hyphens_for_sms(
+                "Check spam for Johnathan Roberts (john@407flips.com) "
+                "||| Still nothing? Confirm the best email and I'll resend it now."
+            )
+            return {
+                "node": "LANA_RESEND_CHECK",
+                "status": "RESEND_CHECK",
+                "reply_text": reply,
+                "suggested_reply": reply,
+                "action": "RESEND_EMAIL_CHECK"
+            }
+
+        # 0j. Basic Offer Terms (EMD / closing costs / close timeline / contract)
+        if re.search(r'\b(who\s+pays\s+closing|closing\s+costs|how\s+much\s+emd|earnest\s+money|how\s+fast\s+can\s+you\s+close|earliest\s+you\s+can\s+close|what\s+contract|vacant\s+land\s+contract|waive\s+financing)\b', clean):
+            reply = strip_hyphens_for_sms(
+                f"All cash, $2,500 EMD, 14 day inspection, {close_days} day close, we pay standard closing costs "
+                "||| Want me to email the offer over?"
+            )
+            return {
+                "node": "LANA_TERMS_ANSWERED",
+                "status": "TERMS_ANSWERED",
+                "reply_text": reply,
+                "suggested_reply": reply,
+                "action": "TERMS_REPLY"
+            }
+
+        # 0k. Ambiguous / "Which property?" / "?"
+        if clean in ("?", "??", "what", "what?", "huh", "huh?", "offer?") or re.search(r'\b(which\s+property|which\s+lot|which\s+one|which\s+listing|what\s+address)\b', clean):
+            reply = strip_hyphens_for_sms(
+                f"Sorry, texting about your {street} lot at {offer_k} cash ||| Want me to email the offer over?"
+            )
+            return {
+                "node": "LANA_CLARIFY_ADDRESS",
+                "status": "CLARIFIED",
+                "reply_text": reply,
+                "suggested_reply": reply,
+                "action": "CLARIFY"
+            }
+
+        # 0l. "Let me talk to the seller / I'll get back to you"
+        if re.search(r"\b(talk\s+to\s+(?:the\s+|my\s+)?seller|check\s+with\s+(?:the\s+|my\s+)?seller|present\s+it\s+to|i'?ll\s+get\s+back\s+to\s+you|let\s+you\s+know\s+what\s+(?:they|he|she)\s+say)\b", clean):
+            reply = strip_hyphens_for_sms(
+                "Sounds good, appreciate you presenting it ||| I'll check back in a couple days if I don't hear from you."
+            )
+            return {
+                "node": "LANA_HOLD_PRESENTING",
+                "status": "PRESENTING_TO_SELLER",
+                "reply_text": reply,
+                "suggested_reply": reply,
+                "action": "HOLD_FOLLOWUP"
+            }
+
+        # 0m. Liens / Mowing Liens / Code Violations or Probate
+        if re.search(r'\b(code\s+violation|mowing\s+lien|municipal\s+lien|tax\s+lien|back\s+taxes|liens?)\b', clean):
+            reply = strip_hyphens_for_sms(
+                "Liens aren't a dealbreaker, title clears them at closing ||| Want me to email the written offer over?"
+            )
+            return {
+                "node": "LANA_LIEN_ACK",
+                "status": "LIEN_NOTED",
+                "reply_text": reply,
+                "suggested_reply": reply,
+                "action": "LIEN_ACK"
+            }
+
+        if re.search(r'\b(probate|estate\s+sale|heirs?)\b', clean):
+            reply = strip_hyphens_for_sms(
+                "Probate is no problem, we're flexible on closing ||| Want me to email the written offer over?"
+            )
+            return {
+                "node": "LANA_PROBATE_ACK",
+                "status": "PROBATE_NOTED",
+                "reply_text": reply,
+                "suggested_reply": reply,
+                "action": "PROBATE_ACK"
+            }
+
         # 1. Agent asks for LOI / contract / agrees ("send it", "email it", "present it", "yes")
         # Check company/identity first if they asked "what company are you with? I can present it"
         asked_company = bool(re.search(r'\b(who is this|what company|who are you|who am i speaking with|company are you with|what\'?s your name|have we spoke)\b', clean))
