@@ -425,8 +425,8 @@ class LanaEngine:
 
         rendered = (
             f"Hi {agent_name}, Lana here. Interested in {street} at "
-            f"{format_short_k(offer)} cash as is, {eff_close} day close "
-            "||| Would your seller look at that?"
+            f"{format_short_k(offer)} cash, {eff_close} day close. "
+            "Would your seller look at that?"
         )
         return strip_hyphens_for_sms(rendered)
 
@@ -473,7 +473,7 @@ class LanaEngine:
         effective_close = int(lot.get("close_days") or close_days or 30)
 
         rendered = (
-            f"Here are the terms for {street}: {format_short_k(offer)} cash as is, $2,500 EMD, "
+            f"Here are the terms for {street}: {format_short_k(offer)} cash, $2,500 EMD, "
             f"14 day inspection, {effective_close} day close, good for 3 days "
             "||| Your commission is protected. What does the seller think?"
         )
@@ -513,7 +513,7 @@ class LanaEngine:
         html = (
             f"<p>Hello {agent_first},</p>\n"
             f"<p>Following up for Lana on {street}. I put together a cash offer for you to share with the seller{comp_clause}.</p>\n"
-            f"<p>I can be at ${offer:,.0f} cash for the lot, as is. It's a $2,500 EMD with a {insp} day inspection "
+            f"<p>I can be at ${offer:,.0f} cash for the lot. It's a $2,500 EMD with a {insp} day inspection "
             f"so I can verify building plans with the city, and closing in {closing_timeline}. "
             "I cover closing costs, and since I'm unrepresented you keep both sides and the full commission. "
             f"The offer is good for {acc} days.</p>\n"
@@ -548,7 +548,7 @@ class LanaEngine:
 
         comps_tail = " with comps attached" if has_comps else ""
         sms_text = (
-            f"Just emailed the offer on {street} at {format_short_k(offer)} cash as is{comps_tail} "
+            f"Just emailed the offer on {street} at {format_short_k(offer)} cash{comps_tail} "
             "||| Let me know what the seller thinks."
         )
         return strip_hyphens_for_sms(sms_text)
@@ -617,7 +617,7 @@ class LanaEngine:
             offer = float(uw.get("offer_price") or uw.get("target_offer") or round(lot.get("list_price", 100000) * 0.60, -2))
 
         sms_text = (
-            f"Just emailed the written offer on {street} at {format_short_k(offer)} cash as is "
+            f"Just emailed the written offer on {street} at {format_short_k(offer)} cash "
             "||| Let me know what the seller thinks."
         )
         return strip_hyphens_for_sms(sms_text)
@@ -823,7 +823,7 @@ class LanaEngine:
         if re.search(r'\b(who is this|what company|who are you|who am i speaking with|company are you with|what\'?s your name|have we spoke)\b', clean):
             reply = (
                 f"Hi {agent_name}, Lana with Peak Investments. We partner with local builders on infill lots "
-                f"||| Would your seller look at {offer_k} cash as is?"
+                f"||| Would your seller look at {offer_k} cash?"
             )
             clean_reply = strip_hyphens_for_sms(reply)
             return {

@@ -401,15 +401,15 @@ class LaurenEngine:
 
     def generate_opening_hook(self, fixer: Dict[str, Any]) -> str:
         """
-        Master Batch 1 — Step 1 Opener (2 tight bubbles <= 120 chars each).
+        Master Batch 1 — Step 1 Opener (1 clean single-segment bubble, never split so intro can't arrive backwards).
         """
         raw_agent_name = (fixer.get("agent_name") or "").strip()
         agent_first = raw_agent_name.split()[0] if raw_agent_name else "there"
         street = format_street_address(fixer.get("address") or "the property")
 
         full_text = (
-            f"Hi {agent_first}, this is Lauren. Looking at your {street} listing and it might fit our criteria "
-            "||| Anything I should know before I run numbers?"
+            f"Hi {agent_first}, this is Lauren. Looking at your {street} listing and it might fit our criteria. "
+            "Anything I should know before I run numbers?"
         )
         return sanitize_sms_no_hyphens(full_text)
 

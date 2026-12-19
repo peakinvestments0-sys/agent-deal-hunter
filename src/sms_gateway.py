@@ -180,7 +180,7 @@ def send_sms(phone: str, message: str, agent_id: str = "", metadata: Dict[str, A
         last_resp_data = None
         for idx, bubble_text in enumerate(bubbles):
             if idx > 0:
-                time.sleep(random.uniform(2.0, 4.0))
+                time.sleep(random.uniform(6.0, 8.0))
 
             payload = {
                 "textMessage": {

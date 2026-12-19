@@ -6867,7 +6867,7 @@ function renderLots(lots) {
     const firstName = (lot.agent_name || "there").trim().split(/\s+/)[0] || "there";
     const streetShort = (lot.address || "your listing").split(",")[0].trim();
     const offerK = offerPrice >= 1000 ? `${(Math.floor((offerPrice / 100) + 0.5) / 10).toFixed(1).replace(/\.0$/, '')}k` : `${Math.round(offerPrice)}`;
-    const defaultLanaDraft = lot.suggested_reply || `Hi ${firstName}, Lana here. Interested in ${streetShort} at ${offerK} cash as is, ${lot.close_days || 30} day close ||| Would your seller look at that?`;
+    const defaultLanaDraft = lot.suggested_reply || `Hi ${firstName}, Lana here. Interested in ${streetShort} at ${offerK} cash, ${lot.close_days || 30} day close. Would your seller look at that?`;
     const photoUrl = lot.photo_url || 'https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=600&q=80';
 
     return `

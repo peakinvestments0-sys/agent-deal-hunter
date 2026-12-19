@@ -20,7 +20,7 @@
     "remarks": "TEST FIXER PROPERTY \u2014 Needs full cosmetic rehab, roof 2006, original kitchen and baths, cash investor special.",
     "agent_name": "John Roberts",
     "agent_phone": "4074761608",
-    "agent_email": "johngroberts76@gmail.com",
+    "agent_email": "ddealrei@gmail.com",
     "brokerage": "407 Flips",
     "underwriting": {
       "arv": 335000,
@@ -126,52 +126,28 @@
       "2006 roof",
       "original kitchen and baths"
     ],
-    "current_node": "OFFER_SENT",
-    "status": "OFFER_SENT",
+    "current_node": "OPENING_HOOK",
+    "status": "OUTREACH_SENT",
     "messages": [
       {
-        "timestamp": "2026-12-18 21:27:53",
+        "timestamp": "2026-12-19 08:07:00",
         "direction": "OUTBOUND",
         "sender": "Lauren",
-        "text": "Hi John, this is Lauren. I've been looking at your 123 Test Fixer St listing and it could be a good project for us. Anything I should know that isn't in the listing before I run my numbers?"
+        "text": "Hi John, this is Lauren. Looking at your 123 Test Fixer St listing and it might fit our criteria"
       },
       {
-        "direction": "INBOUND",
-        "sender": "John Roberts",
-        "text": "Roof leaks and the AC is original from 2005, other than that it's mostly cosmetic. Are you a wholesaler?",
-        "timestamp": "2026-12-18 21:37:54"
-      },
-      {
-        "timestamp": "2026-12-18 21:38:51",
+        "timestamp": "2026-12-19 08:07:00",
         "direction": "OUTBOUND",
         "sender": "Lauren",
-        "text": "We're direct cash buyers, we flip, partner with other investors, or assign depending on how many projects we have going at the time. Either way we close cash and your commission is protected. Are the sellers flexible on price for a quick cash close?"
-      },
-      {
-        "direction": "INBOUND",
-        "sender": "John Roberts",
-        "text": "actually send it to johngroberts76@gmail.com that email doesnt work anymore, send over proof of funds too",
-        "timestamp": "2026-12-18 21:52:59"
-      },
-      {
-        "timestamp": "2026-12-18 21:54:35",
-        "direction": "OUTBOUND",
-        "sender": "Lauren",
-        "text": "Happy to get a POF over, it just takes our bank about 3 days to issue a fresh one per property. If the seller will entertain the offer I'll get it requested right away, and we can make the contract contingent on POF before signing."
-      },
-      {
-        "timestamp": "2026-12-18 21:59:28",
-        "direction": "OUTBOUND",
-        "sender": "Lauren",
-        "text": "Just emailed the offer over on 123 Test Fixer St at 203.9k cash as is with the comps attached. Let me know what the seller thinks."
+        "text": "Anything I should know before I run numbers?"
       }
     ],
     "standing_loi_sent": false,
-    "last_interaction": "2026-12-18 21:59:28",
-    "opening_hook": "Hi John, this is Lauren. I've been looking at your 123 Test Fixer St listing and it could be a good project for us. Anything I should know that isn't in the listing before I run my numbers?",
-    "suggested_reply": "Just emailed the offer over on 123 Test Fixer St at 203.9k cash as is with the comps attached. Let me know what the seller thinks.",
+    "last_interaction": "2026-12-19 08:07:00",
+    "opening_hook": "Hi John, this is Lauren. Looking at your 123 Test Fixer St listing and it might fit our criteria ||| Anything I should know before I run numbers?",
+    "suggested_reply": "",
     "locked": true,
-    "repair_notes": "Roof leaks and the AC is original from 2005, other than that it's mostly cosmetic. Are you a wholesaler? | Roof leaks and the AC is original from 2005, other than that it's mostly cosmetic. Are you a wholesaler?",
+    "repair_notes": "",
     "underwriting_contradiction_flag": false,
     "contradiction_details": [],
     "needs_human_reason": "",

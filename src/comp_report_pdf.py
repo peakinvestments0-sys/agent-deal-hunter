@@ -1277,7 +1277,7 @@ def render_land_comp_report_html(
     </table>
 
     <div class="terms">
-      <strong>Proposed Cash Terms:</strong> {e(_fmt_money(offer_val))} cash as is · $2,500 EMD · 14 day inspection to verify building plans with the city · 30 days or sooner close · Buyer pays standard closing costs · Unrepresented buyer (listing agent keeps full commission) · Offer valid for 3 days.
+      <strong>Proposed Cash Terms:</strong> {e(_fmt_money(offer_val))} cash · $2,500 EMD · 14 day inspection to verify building plans with the city · 30 days or sooner close · Buyer pays standard closing costs · Unrepresented buyer (listing agent keeps full commission) · Offer valid for 3 days.
     </div>
 
     <div class="footnote">

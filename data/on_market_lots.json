@@ -78,52 +78,22 @@
         }
       ]
     },
-    "current_node": "LANA_SEND_LOI",
-    "status": "LOI_SENT",
+    "current_node": "DRAFT_PENDING_REVIEW",
+    "status": "OUTREACH_SENT",
     "created_at": "2026-11-30 18:23:46",
     "messages": [
       {
         "direction": "OUTBOUND",
         "sender": "Lana",
         "text": "Hi John, Lana here. I'm interested in 123 Test Lot St and can do 60k cash as is with a 30 day close. Would your seller look at that?",
-        "timestamp": "2026-12-18 21:29:19"
-      },
-      {
-        "direction": "INBOUND",
-        "sender": "John Roberts",
-        "text": "He might look at it, he won't take lowballs though. Are you the buyer or a wholesaler?",
-        "timestamp": "2026-12-18 21:37:54"
-      },
-      {
-        "direction": "OUTBOUND",
-        "sender": "Lana",
-        "text": "We're direct cash buyers, we flip, partner with other investors, or assign depending on how many projects we have going at the time. Either way we close cash and your commission is protected. Want me to email the written offer over?",
-        "timestamp": "2026-12-18 21:40:10"
-      },
-      {
-        "direction": "INBOUND",
-        "sender": "John Roberts",
-        "text": "thats fine send it over its all cash right?",
-        "timestamp": "2026-12-18 21:52:59"
-      },
-      {
-        "direction": "OUTBOUND",
-        "sender": "Lana",
-        "text": "Yes, all cash. Sending it over to vacantlots407@gmail.com now.",
-        "timestamp": "2026-12-18 21:55:41"
-      },
-      {
-        "direction": "OUTBOUND",
-        "sender": "Lana",
-        "text": "Just emailed the offer over on 123 Test Lot St at 60k cash as is with the comps attached. Let me know what the seller thinks.",
-        "timestamp": "2026-12-18 21:56:54"
+        "timestamp": "2026-12-19 08:07:55"
       }
     ],
-    "last_outbound_date": "2026-12-18 21:56:54",
-    "loi_sent": true,
+    "last_outbound_date": "2026-12-19 08:07:55",
+    "loi_sent": false,
     "locked": true,
-    "last_interaction": "2026-12-18 21:52:59",
-    "suggested_reply": "Yes, all cash. Sending it over to vacantlots407@gmail.com now.",
+    "last_interaction": "",
+    "suggested_reply": "",
     "needs_human_reason": ""
   }
 ]

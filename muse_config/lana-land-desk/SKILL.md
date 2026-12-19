@@ -30,8 +30,8 @@ If offer price or required contact info is missing, **stop and flag to John**—
 ---
 
 ## 2. Step 1 — Direct Offer Opener SMS
-Send via `POST /api/lana/lots/{lot_id}/send-sms` (leaving `message` blank lets the backend generate the locked 2-bubble opener verbatim):
-> Hi [agent_name], Lana here. Interested in [street] at [offer]k cash as is, 30 day close ||| Would your seller look at that?
+Send via `POST /api/lana/lots/{lot_id}/send-sms` (leaving `message` blank lets the backend generate the locked 1-bubble opener verbatim):
+> Hi [agent_name], Lana here. Interested in [street] at [offer]k cash, 30 day close. Would your seller look at that?
 
 ---
 
