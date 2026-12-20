@@ -1233,7 +1233,7 @@ class LaurenEngine:
             reply = (
                 "I get how it looks on paper, it's not a lowball. Once you pull repairs, 5% commissions, and 4% in closing and carry "
                 "||| plus a 20% flip margin to hold it 6 to 9 months in a softer market, the math just puts us right here. No fluff in it. "
-                "||| If they want retail they're better off fixing it up themselves. If they want a fast as is cash exit, we're ready to go."
+                "||| Totally fine if they'd rather wait it out or do the repairs. If a fast as is cash close makes sense, we're ready."
             )
             return {
                 "action": "SUGGEST",

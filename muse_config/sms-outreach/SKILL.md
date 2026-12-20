@@ -53,7 +53,7 @@ Sent immediately after `offer-delivery` dispatches the email (2 tight bubbles, n
 - **Wholesaler inquiry (2 short bubbles via `|||`):**
   > Nope, we're buyers. Flip, partner, or assign depending on workload. Cash close, commission protected. ||| [Followed by missing 5-majors question or email close question — never ends on dead air]
 - **Pushback on the number (3 short bubbles via `|||` — never ask "where would we need to be"):**
-  > I get how it looks on paper, it's not a lowball. Once you pull repairs, 5% commissions, and 4% in closing and carry ||| plus a 20% flip margin to hold it 6 to 9 months in a softer market, the math just puts us right here. No fluff in it. ||| If they want retail they're better off fixing it up themselves. If they want a fast as is cash exit, we're ready to go.
+  > I get how it looks on paper, it's not a lowball. Once you pull repairs, 5% commissions, and 4% in closing and carry ||| plus a 20% flip margin to hold it 6 to 9 months in a softer market, the math just puts us right here. No fluff in it. ||| Totally fine if they'd rather wait it out or do the repairs. If a fast as is cash close makes sense, we're ready.
 - **"We'll just wait it out" (auto-logs 30-day follow-up):**
   > Completely understand. With prices softening and homes sitting longer right now, just keep my number if things shift.
 - **"Just send your offer":**
