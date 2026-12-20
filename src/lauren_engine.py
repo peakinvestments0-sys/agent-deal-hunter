@@ -1153,7 +1153,7 @@ class LaurenEngine:
                 next_node = "PENCIL_OUT"
                 reply = f"{intro} ||| {followup}"
             else:
-                reply = f"{intro} ||| Where would we need to be for the seller to look at it?"
+                reply = f"{intro} ||| Is a fast as is cash close something your seller would consider?"
                 next_node = curr_node
 
             return {
@@ -1193,6 +1193,29 @@ class LaurenEngine:
                 "reason": "Agent gave a soft no. Auto-logged 30-day follow-up task instead of closing thread.",
             }
 
+        # 5b. "We'll Just Wait It Out" Pocket Reply -> Auto-log 30-Day Follow-Up Task
+        if re.search(r"\b(wait\s+it\s+out|just\s+wait|hold\s+out|wait\s+for\s+a\s+retail|wait\s+for\s+higher|wait\s+for\s+more|in\s+no\s+rush|not\s+in\s+a\s+rush|no\s+hurry)\b", clean_msg):
+            followup_date = (datetime.now() + timedelta(days=30)).strftime("%Y-%m-%d")
+            fixer["followup_task"] = {
+                "type": "30_DAY_CHECKIN",
+                "scheduled_date": followup_date,
+                "status": "PENDING",
+                "created_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+                "note": "Seller wants to wait it out. Auto-logged 30-day follow-up task.",
+            }
+            fixer["current_node"] = "30_DAY_FOLLOWUP"
+            fixer["status"] = "30_DAY_FOLLOWUP"
+            reply = (
+                "Completely understand. With prices softening and homes sitting longer right now, "
+                "just keep my number if things shift."
+            )
+            return {
+                "action": "SUGGEST",
+                "reply_text": sanitize_sms_no_hyphens(reply),
+                "node": "30_DAY_FOLLOWUP",
+                "reason": "Seller wants to wait it out. Sent pocket reply and auto-logged 30-day follow-up.",
+            }
+
         # 6. Pushback on the number — ONLY fire after an offer has been sent (or pure "no lowballs" with no repair details)
         LOWBALL_PUSHBACK_PATTERNS = [
             "lowball", "low ball", "low offer", "any lower", "not going lower", "going lower",
@@ -1207,21 +1230,16 @@ class LaurenEngine:
         )
         has_repair_intel = bool(extract_disclosed_items(message))
         if any(p in clean_msg for p in LOWBALL_PUSHBACK_PATTERNS) and (offer_already_sent or (not has_repair_intel and "lowball" in clean_msg)):
-            if offer_already_sent:
-                reply = (
-                    "Fair, it's based on repairs and the comps in the email "
-                    "||| Where would we need to be for the seller to take a look?"
-                )
-            else:
-                reply = (
-                    "Fair, our numbers are based on repairs and local comps "
-                    "||| Where would we need to be for the seller to take a look?"
-                )
+            reply = (
+                "I get how it looks on paper, it's not a lowball. Once you pull repairs, 5% commissions, and 4% in closing and carry "
+                "||| plus a 20% flip margin to hold it 6 to 9 months in a softer market, the math just puts us right here. No fluff in it. "
+                "||| If they want retail they're better off fixing it up themselves. If they want a fast as is cash exit, we're ready to go."
+            )
             return {
                 "action": "SUGGEST",
-                "reply_text": reply,
+                "reply_text": sanitize_sms_no_hyphens(reply),
                 "node": curr_node,
-                "reason": "Pushback on the number detected. Replied with locked pushback template.",
+                "reason": "Pushback on the number detected. Sent locked 3-bubble math + retail vs cash exit reply.",
             }
 
         # 7. "Just send your offer"

@@ -892,6 +892,20 @@ class LanaEngine:
                 "action": "PROBATE_ACK"
             }
 
+        # 0n. "We'll Just Wait It Out" Pocket Reply
+        if re.search(r"\b(wait\s+it\s+out|just\s+wait|hold\s+out|wait\s+for\s+a\s+retail|wait\s+for\s+higher|wait\s+for\s+more|in\s+no\s+rush|not\s+in\s+a\s+rush|no\s+hurry)\b", clean):
+            reply = strip_hyphens_for_sms(
+                "Completely understand. With prices softening and lots sitting longer right now, "
+                "just keep my number if things shift."
+            )
+            return {
+                "node": "LANA_WAIT_IT_OUT",
+                "status": "30_DAY_FOLLOWUP",
+                "reply_text": reply,
+                "suggested_reply": reply,
+                "action": "WAIT_IT_OUT_FOLLOWUP"
+            }
+
         # 1. Agent asks for LOI / contract / agrees ("send it", "email it", "present it", "yes")
         # Check company/identity first if they asked "what company are you with? I can present it"
         asked_company = bool(re.search(r'\b(who is this|what company|who are you|who am i speaking with|company are you with|what\'?s your name|have we spoke)\b', clean))
@@ -986,12 +1000,19 @@ class LanaEngine:
                 "action": "HOLD_FIRM"
             }
 
-        # 5. "Why so low" -> Zero numbers, zero max_payable/basis leak, 2 tight bubbles
+        # 5. "Why so low" / "Too low" -> Zero ceiling leaks; distinct pre-LOI vs post-LOI pushback
         if re.search(r'\b(why so low|so low|how did you get|breakdown|too low|insulting|explain the price|ridiculous|makes no sense)\b', clean):
-            reply = (
-                "Fair question, lots like this usually trade under list and we have to leave room to build "
-                "||| Want me to email the written offer so you can present it?"
-            )
+            loi_already_sent = bool(lot.get("loi_sent")) or (lot.get("status") in ("LOI_SENT", "OFFER_SENT", "CONTRACT_SENT"))
+            if loi_already_sent:
+                reply = (
+                    "I hear you, not trying to throw out a lowball. Once we build in vertical costs, carry, and resale fees, this is "
+                    "||| just where the dirt makes sense right now. Totally fine waiting for a retail buyer, or is a fast cash close worth it?"
+                )
+            else:
+                reply = (
+                    "Fair question, lots like this usually trade under list and we have to leave room to build "
+                    "||| Want me to email the written offer so you can present it?"
+                )
             clean_reply = strip_hyphens_for_sms(reply)
             return {
                 "node": "LANA_MATH_DROP",
